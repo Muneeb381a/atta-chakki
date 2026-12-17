@@ -17,7 +17,9 @@ describe('auth', () => {
   it('blocks everything before login', async () => {
     expect((await request(app).get('/customers')).status).toBe(401);
     expect((await request(app).get('/rates/current')).status).toBe(401);
-    expect((await request(app).get('/auth/status')).body).toEqual({ needsSetup: true, user: null, locked: false });
+    expect((await request(app).get('/auth/status')).body).toEqual({
+      needsSetup: true, setupKeyRequired: false, user: null, locked: false,
+    });
   });
 
   it('sets up the owner exactly once', async () => {

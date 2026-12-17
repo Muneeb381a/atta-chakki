@@ -18,6 +18,8 @@ const words = {
   password: ['Password (8 or more letters)', 'پاس ورڈ (کم از کم ۸ حروف)'],
   pin: ['PIN (4 to 6 digits)', 'پن (۴ سے ۶ ہندسے)'],
   unlock: ['Unlock', 'کھولیں'],
+  setupKey: ['Setup key', 'سیٹ اپ کی'],
+  e_BAD_SETUP_KEY: ['Wrong setup key', 'سیٹ اپ کی غلط ہے'],
   create: ['Create account', 'اکاؤنٹ بنائیں'],
 
   depositsToday: ['Wheat deposited', 'آج جمع گندم'],

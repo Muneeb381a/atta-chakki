@@ -21,7 +21,7 @@ export function Dashboard() {
   const s = summary.data;
   const system = useSystemStatus();
   // The hourly backup should never be a full day old.
-  const backupOld = system && (!system.lastBackupAt || Date.now() - Date.parse(system.lastBackupAt) > 26 * 60 * 60 * 1000);
+  const backupOld = system?.backupsEnabled && (!system.lastBackupAt || Date.now() - Date.parse(system.lastBackupAt) > 26 * 60 * 60 * 1000);
 
   return (
     <div className="space-y-4">

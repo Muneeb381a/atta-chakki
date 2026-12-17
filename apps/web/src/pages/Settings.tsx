@@ -103,6 +103,7 @@ function Credentials() {
 }
 
 export interface SystemStatus {
+  backupsEnabled: boolean;
   lastBackupAt: string | null;
   walletMismatches: { id: number; name: string }[];
 }
@@ -113,6 +114,7 @@ function Backup() {
   const { t } = useI18n();
   const status = useSystemStatus();
   const run = useMutation({ mutationFn: () => api('/backup/run', { method: 'POST' }) });
+  if (status && !status.backupsEnabled) return null;
   return (
     <Card className="space-y-2">
       <h2 className="text-xl font-bold">{t('backup')}</h2>

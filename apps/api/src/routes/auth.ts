@@ -11,13 +11,16 @@ authRouter.get('/status', async (req, res) => {
   const found = await auth.findSession(req);
   res.json({
     needsSetup: !(await auth.ownerExists()),
+    setupKeyRequired: auth.setupKeyRequired,
     user: found ? { username: found.username } : null,
     locked: found?.session.locked ?? false,
   });
 });
 
 authRouter.post('/setup', async (req, res) => {
-  const input = z.strictObject({ username, password: z.string().min(8).max(200), pin }).parse(req.body);
+  const input = z
+    .strictObject({ username, password: z.string().min(8).max(200), pin, setupKey: z.string().max(200).optional() })
+    .parse(req.body);
   await auth.setupOwner(res, input);
   res.status(201).json({ ok: true });
 });

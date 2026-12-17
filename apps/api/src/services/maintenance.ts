@@ -4,7 +4,7 @@ import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { db } from '../db';
-import { env } from '../env';
+import { env, hosted } from '../env';
 import { HttpError } from '../http';
 import { shopToday } from './dates';
 
@@ -14,6 +14,7 @@ const FILE = /^chakki-\d{4}-\d{2}-\d{2}\.dump$/;
 
 /** One file per day, rewritten on every run, so it holds that day's latest state. */
 export async function runBackup(): Promise<string> {
+  if (hosted) throw new HttpError(409, 'BACKUP_UNAVAILABLE', 'The online version is backed up by the database service');
   await mkdir(env.BACKUP_DIR, { recursive: true });
   const name = `chakki-${shopToday()}.dump`;
   const target = path.join(env.BACKUP_DIR, name);
@@ -52,7 +53,11 @@ export async function walletMismatches() {
 }
 
 export async function systemStatus() {
-  return { lastBackupAt: await lastBackupAt(), walletMismatches: await walletMismatches() };
+  return {
+    backupsEnabled: !hosted,
+    lastBackupAt: hosted ? null : await lastBackupAt(),
+    walletMismatches: await walletMismatches(),
+  };
 }
 
 /** Shortly after start and then hourly: the shop PC may well be switched off at night. */

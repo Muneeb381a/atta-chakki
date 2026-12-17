@@ -29,3 +29,13 @@ Docker Desktop must be set to start with Windows for the app to come up by itsel
     pnpm typecheck
 
 Postgres is published on localhost:5447. `pg_dump` must be installed for backups in development.
+
+## Online version (Vercel)
+Every push to `main` deploys. `vercel.json` and `scripts/vercel-build.mjs` build the web app and one
+function for the API; production builds run the database migrations.
+
+- Database: Neon Postgres (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, added by the Vercel integration).
+- `SETUP_KEY` (Vercel environment variable) is needed once, to create the owner account.
+- The hourly `pg_dump` backup does not run online. Recovery relies on Neon's restore history,
+  which is short on the free plan.
+- The online and shop-PC versions have separate databases. Use only one of them for real entries.

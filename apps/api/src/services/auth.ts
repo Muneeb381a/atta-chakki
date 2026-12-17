@@ -1,9 +1,10 @@
 import { hash, verify } from '@node-rs/argon2';
 import { eq, lt, sql } from 'drizzle-orm';
 import type { Request, RequestHandler, Response } from 'express';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { db } from '../db';
-import { sessions, users } from '../db/schema';
+import { loginAttempts, sessions, users } from '../db/schema';
+import { env, hosted } from '../env';
 import { HttpError, SHOP_ID } from '../http';
 import { audit } from './audit';
 
@@ -15,8 +16,16 @@ const LOGIN_BLOCK_MS = 5 * 60 * 1000;
 
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 
-// The shop PC speaks plain HTTP on the LAN, so the cookie cannot be marked Secure.
-const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' } as const;
+// The shop PC speaks plain HTTP on the LAN, so the cookie can only be marked Secure when hosted.
+const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/', secure: hosted } as const;
+
+export const setupKeyRequired = hosted || !!env.SETUP_KEY;
+
+function checkSetupKey(given: string | undefined): void {
+  if (!setupKeyRequired) return;
+  const ok = !!env.SETUP_KEY && !!given && timingSafeEqual(Buffer.from(sha256(given)), Buffer.from(sha256(env.SETUP_KEY)));
+  if (!ok) throw new HttpError(403, 'BAD_SETUP_KEY', 'Wrong setup key');
+}
 
 async function startSession(res: Response, userId: number): Promise<void> {
   const token = randomBytes(32).toString('base64url');
@@ -55,7 +64,11 @@ export async function ownerExists(): Promise<boolean> {
 }
 
 /** First run only: creates the single Owner account. */
-export async function setupOwner(res: Response, input: { username: string; password: string; pin: string }) {
+export async function setupOwner(
+  res: Response,
+  input: { username: string; password: string; pin: string; setupKey?: string },
+) {
+  checkSetupKey(input.setupKey);
   const passwordHash = await hash(input.password);
   const pinHash = await hash(input.pin);
   const userId = await db.transaction(async (tx) => {
@@ -73,24 +86,32 @@ export async function setupOwner(res: Response, input: { username: string; passw
   await startSession(res, userId);
 }
 
-const loginFails = new Map<string, { count: number; until: number }>();
-
 /** Password check with a limit on wrong guesses, shared by login and password change. */
 async function checkPassword(username: string, password: string) {
-  const now = Date.now();
-  const previous = loginFails.get(username);
-  const attempt = previous && previous.until > now ? previous : { count: 0, until: 0 };
-  if (attempt.count >= MAX_LOGIN_FAILS) {
+  // Counted in the database, before the slow hash check: parallel guesses and several
+  // server instances share one limit. A blocked guess does not extend the block.
+  await db.delete(loginAttempts).where(lt(loginAttempts.until, sql`now()`));
+  const next = sql`now() + make_interval(secs => ${LOGIN_BLOCK_MS / 1000})`;
+  const [attempt] = await db
+    .insert(loginAttempts)
+    .values({ username, count: 1, until: next })
+    .onConflictDoUpdate({
+      target: loginAttempts.username,
+      set: {
+        count: sql`${loginAttempts.count} + 1`,
+        until: sql`case when ${loginAttempts.count} >= ${MAX_LOGIN_FAILS} then ${loginAttempts.until} else ${next} end`,
+      },
+    })
+    .returning({ count: loginAttempts.count });
+  if (attempt!.count > MAX_LOGIN_FAILS) {
     throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many wrong passwords, wait 5 minutes');
   }
-  // Counted before the slow hash check, so parallel guesses cannot slip past the limit.
-  loginFails.set(username, { count: attempt.count + 1, until: now + LOGIN_BLOCK_MS });
 
   const [user] = await db.select().from(users).where(eq(users.username, username));
   if (!user || !(await verify(user.passwordHash, password))) {
     throw new HttpError(401, 'BAD_CREDENTIALS', 'Wrong username or password');
   }
-  loginFails.delete(username);
+  await db.delete(loginAttempts).where(eq(loginAttempts.username, username));
   return user;
 }
 

@@ -237,6 +237,12 @@ export const settings = pgTable(
   (t) => [primaryKey({ columns: [t.shopId, t.key] })],
 );
 
+export const loginAttempts = pgTable('login_attempts', {
+  username: text('username').primaryKey(),
+  count: integer('count').notNull(),
+  until: timestamp('until', { withTimezone: true }).notNull(),
+});
+
 export const sessions = pgTable('sessions', {
   tokenHash: text('token_hash').primaryKey(), // sha256 of the cookie value
   shopId: shopId(),

@@ -10,6 +10,7 @@ import { Button, Card, ErrorNote, Field } from './ui';
 
 interface Status {
   needsSetup: boolean;
+  setupKeyRequired: boolean;
   user: { username: string } | null;
   locked: boolean;
 }
@@ -21,9 +22,11 @@ const schemas = {
   unlock: z.object({ pin }),
 };
 
-function Screen({ mode, onDone }: { mode: keyof typeof schemas; onDone: () => void }) {
+function Screen({ mode, onDone, askKey = false }: { mode: keyof typeof schemas; onDone: () => void; askKey?: boolean }) {
   const { t, toggle } = useI18n();
-  const form = useForm<Record<string, string>>({ resolver: zodResolver(schemas[mode] as any) });
+  const form = useForm<Record<string, string>>({
+    resolver: zodResolver((askKey ? schemas.setup.extend({ setupKey: z.string().trim().min(1, 'required') }) : schemas[mode]) as any),
+  });
   const submit = useMutation({
     mutationFn: (values: Record<string, string>) => api(`/auth/${mode}`, { body: values }),
     onSuccess: onDone,
@@ -52,6 +55,7 @@ function Screen({ mode, onDone }: { mode: keyof typeof schemas; onDone: () => vo
           {mode !== 'unlock' && field('username', 'text', t('username'))}
           {mode !== 'unlock' && field('password', 'password', t('password'))}
           {mode !== 'login' && field('pin', 'password', t('pin'))}
+          {askKey && field('setupKey', 'password', t('setupKey'))}
           <ErrorNote error={submit.error} />
           <Button type="submit" tone="primary" className="w-full" disabled={submit.isPending}>
             {mode === 'unlock' ? t('unlock') : mode === 'setup' ? t('create') : t('loginTitle')}
@@ -104,7 +108,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (status.data.needsSetup) return <Screen key="setup" mode="setup" onDone={refresh} />;
+  if (status.data.needsSetup) return <Screen key="setup" mode="setup" askKey={status.data.setupKeyRequired} onDone={refresh} />;
   if (!status.data.user) return <Screen key="login" mode="login" onDone={refresh} />;
   if (status.data.locked) return <Screen key="unlock" mode="unlock" onDone={refresh} />;
   return children;
