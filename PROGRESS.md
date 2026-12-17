@@ -17,7 +17,9 @@ Spec: ATTA-CHAKKI-PLAN.md
 - [ ] Trial at the shop: real thermal printer, LAN access from another device
 
 ## Phase 2
-- [ ] WhatsApp sharing, reports, day closing, stock check, audit screens
+- [x] WhatsApp receipt and statement (wa.me link)
+- [x] Reports: daily, wheat balances, wastage, stock check, statement print
+- [x] Day closing, change log screen
 
 ## Phase 3
 - [ ] Weighing scale input, Electron installer, optional cloud sync

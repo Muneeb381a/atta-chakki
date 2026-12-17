@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Customer } from '../api';
 import { useI18n, type Word } from '../i18n';
 import { printReceipt } from '../print';
+import { sendReceipt } from '../whatsapp';
 import { Button, Card, ErrorNote, Kg } from '../ui';
 import { CustomerForm } from './Customers';
 import { useVoid } from './useVoid';
@@ -58,6 +59,7 @@ export function CustomerProfile() {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => navigate('statement')}>{t('statement')}</Button>
           <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
           <Button onClick={() => manage.mutate(customer.archivedAt ? 'unarchive' : 'archive')}>
             {t(customer.archivedAt ? 'unarchive' : 'archive')}
@@ -106,6 +108,11 @@ export function CustomerProfile() {
                       {row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
                         <button type="button" className="me-3 underline" onClick={() => printReceipt(row.refTable, row.refId)}>
                           {t('printShort')}
+                        </button>
+                      )}
+                      {row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
+                        <button type="button" className="me-3 underline" onClick={() => void sendReceipt(row.refTable, row.refId)}>
+                          {t('whatsapp')}
                         </button>
                       )}
                       {open && row.type !== 'safai_fee_wallet' && (

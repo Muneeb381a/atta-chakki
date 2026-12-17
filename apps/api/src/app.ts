@@ -7,6 +7,7 @@ import { authRouter } from './routes/auth';
 import { customersRouter } from './routes/customers';
 import { entriesRouter } from './routes/entries';
 import { ratesRouter } from './routes/rates';
+import { reportsRouter } from './routes/reports';
 import { systemRouter } from './routes/system';
 import { requireUnlocked } from './services/auth';
 
@@ -32,6 +33,8 @@ app.use(['/deposits', '/issues', '/withdrawals', '/pisai', '/dashboard'], requir
 app.use(entriesRouter);
 app.use(['/cash', '/settings', '/receipts', '/system', '/backup'], requireUnlocked);
 app.use(systemRouter);
+app.use(['/reports', '/days', '/audit'], requireUnlocked);
+app.use(reportsRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'NOT_FOUND', message: 'No such address' });

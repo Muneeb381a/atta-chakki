@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { api, type Customer, type CurrentRates, type RateKind } from '../api';
 import { useI18n } from '../i18n';
 import { printReceipt } from '../print';
+import { sendReceipt } from '../whatsapp';
 import { Button, Card, ErrorNote, Line, Rs } from '../ui';
 import type { EntryKind } from './useVoid';
 
@@ -153,6 +154,7 @@ export function SavedPanel({ saved, onNew, onDone }: { saved: Saved; onNew?: () 
       )}
       <div className="flex flex-wrap gap-2">
         <Button tone="primary" autoFocus onClick={() => printReceipt(saved.kind, saved.entry.id)}>{t('print')}</Button>
+        <Button onClick={() => void sendReceipt(saved.kind, saved.entry.id)}>{t('whatsapp')}</Button>
         {onNew && <Button onClick={onNew}>{t('newEntry')}</Button>}
         <Button onClick={onDone}>{t('done')}</Button>
       </div>

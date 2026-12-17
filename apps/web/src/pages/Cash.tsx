@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Card, ErrorNote, Field, Line, Rs } from '../ui';
+import { CloseDay, useDayReport } from './CloseDay';
 
 interface Register {
   date: string;
@@ -18,6 +19,7 @@ export function Cash() {
     queryFn: () => api<Register>(date ? `/cash/today?date=${date}` : '/cash/today'),
   });
   const data = register.data;
+  const day = useDayReport(date).data;
 
   return (
     <div className="space-y-4">
@@ -50,6 +52,7 @@ export function Cash() {
           )}
         </Card>
       )}
+      {day && <CloseDay report={day} />}
     </div>
   );
 }

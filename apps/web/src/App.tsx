@@ -9,6 +9,9 @@ import { Customers } from './pages/Customers';
 import { Dashboard } from './pages/Dashboard';
 import { DepositPage, IssuePage, PisaiPage, ReturnPage } from './pages/entries';
 import { Rates } from './pages/Rates';
+import { Reports } from './pages/Reports';
+import { StatementPage } from './pages/Statement';
+import { WheatBank } from './pages/WheatBank';
 import { SettingsPage } from './pages/Settings';
 
 export function App() {
@@ -20,18 +23,20 @@ export function App() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['auth'] }),
   });
   const link = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 font-semibold ${isActive ? 'bg-amber-700 text-white' : 'hover:bg-stone-200'}`;
-  const small = 'rounded-lg px-3 py-2 text-sm hover:bg-stone-200';
+    `rounded-lg px-2 py-2 font-semibold ${isActive ? 'bg-amber-700 text-white' : 'hover:bg-stone-200'}`;
+  const small = 'rounded-lg px-2 py-2 text-sm hover:bg-stone-200';
 
   return (
     <>
       <nav className="flex flex-wrap items-center gap-1 border-b border-stone-200 bg-white p-2 print:hidden">
-        <span className="me-3 text-xl font-bold text-amber-800">{t('appName')}</span>
+        <span className="me-2 text-xl font-bold text-amber-800">{t('appName')}</span>
         <NavLink to="/" end className={link}>{t('dashboard')}</NavLink>
+        <NavLink to="/bank" className={link}>{t('wheatBank')}</NavLink>
         <NavLink to="/customers" className={link}>{t('customers')}</NavLink>
         <NavLink to="/pisai" className={link}>{t('pisai')}</NavLink>
         <NavLink to="/rates" className={link}>{t('rates')}</NavLink>
         <NavLink to="/cash" className={link}>{t('cashRegister')}</NavLink>
+        <NavLink to="/reports" className={link}>{t('reports')}</NavLink>
         <NavLink to="/settings" className={link}>{t('settings')}</NavLink>
         <span className="flex-1" />
         <button type="button" className={small} onClick={toggle}>{t('language')}</button>
@@ -42,6 +47,7 @@ export function App() {
         {/* Keyed so that opening another form never keeps the previous one's values. */}
         <Routes key={location.pathname}>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/bank" element={<WheatBank />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id" element={<CustomerProfile />} />
           <Route path="/customers/:id/deposit" element={<DepositPage />} />
@@ -51,6 +57,8 @@ export function App() {
           <Route path="/correct/:kind/:id" element={<CorrectEntry />} />
           <Route path="/rates" element={<Rates />} />
           <Route path="/cash" element={<Cash />} />
+          <Route path="/reports/:tab?" element={<Reports />} />
+          <Route path="/customers/:id/statement" element={<StatementPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Dashboard />} />
         </Routes>

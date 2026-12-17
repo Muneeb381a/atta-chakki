@@ -4,7 +4,7 @@ import { idParam } from '../http';
 import { cashRegister } from '../services/cash';
 import type { EntryTable } from '../services/entry-common';
 import { runBackup, systemStatus } from '../services/maintenance';
-import { renderReceipt } from '../services/receipts';
+import { receiptText, renderReceipt } from '../services/receipts';
 import { getSettings, settingsSchema, updateSettings } from '../services/settings';
 
 export const systemRouter = Router();
@@ -26,6 +26,11 @@ systemRouter.get('/receipts/:type/:id', async (req, res) => {
   const type = z.enum(['deposits', 'issues', 'withdrawals', 'pisai']).parse(req.params.type);
   const table: EntryTable = receiptTypes[type];
   res.type('html').send(await renderReceipt(table, idParam.parse(req.params.id)));
+});
+
+systemRouter.get('/receipts/:type/:id/text', async (req, res) => {
+  const type = z.enum(['deposits', 'issues', 'withdrawals', 'pisai']).parse(req.params.type);
+  res.json(await receiptText(receiptTypes[type], idParam.parse(req.params.id)));
 });
 
 systemRouter.get('/system/status', async (_req, res) => {

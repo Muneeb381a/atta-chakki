@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { printReceipt } from '../print';
+import { sendReceipt } from '../whatsapp';
 import { Card, ErrorNote, Kg, Rs } from '../ui';
 import { DepositForm, IssueForm, PisaiForm, ReturnForm } from './forms';
 import { useVoid } from './useVoid';
@@ -54,6 +55,9 @@ export function PisaiPage() {
                   <td className="p-1 text-end whitespace-nowrap">
                     <button type="button" className="me-3 underline" onClick={() => printReceipt('pisai', job.id)}>
                       {t('printShort')}
+                    </button>
+                    <button type="button" className="me-3 underline" onClick={() => void sendReceipt('pisai', job.id)}>
+                      {t('whatsapp')}
                     </button>
                     {job.status === 'active' && (
                       <>

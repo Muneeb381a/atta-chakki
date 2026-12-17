@@ -89,6 +89,31 @@ function linesFor(table: EntryTable, e: any): Line[] {
   }
 }
 
+/** The same receipt as plain text, for sending over WhatsApp. */
+export async function receiptText(table: EntryTable, id: number): Promise<{ phone: string | null; text: string }> {
+  const entry: any = await getEntry(table, id);
+  const shop = await getSettings();
+  const customer = entry.customerId ? await getCustomer(entry.customerId) : null;
+  const name: string = customer?.name ?? entry.customerLabel ?? '';
+  const balance = table === 'pisai_jobs' ? null : await balanceAfter(table, id);
+  const lines = linesFor(table, entry);
+  if (balance !== null) lines.push(['Wheat balance', 'بقایا گندم', kg(balance), true]);
+  const when = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short',
+  }).format(entry.createdAt);
+  const [titleEn, titleUr] = TITLES[table];
+  const text = [
+    `*${shop.shop_name}*`,
+    `${titleEn} / ${titleUr}`,
+    `${entry.receiptNo} · ${when}`,
+    name,
+    entry.status === 'void' ? 'CANCELLED / منسوخ' : '',
+    ...lines.map(([en, ur, value]) => `${en} / ${ur}: ${value}`),
+    shop.receipt_footer_ur,
+  ].filter(Boolean).join('\n');
+  return { phone: customer?.phone ?? null, text };
+}
+
 export async function renderReceipt(table: EntryTable, id: number): Promise<string> {
   const entry: any = await getEntry(table, id);
   const shop = await getSettings();
