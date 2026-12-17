@@ -24,7 +24,8 @@ services:
     build: { context: ., dockerfile: apps/api/Dockerfile }
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://chakki:${POSTGRES_PASSWORD}@postgres:5432/chakki
+      # Neon when NEON_DATABASE_URL is set in .env, otherwise the local postgres above.
+      DATABASE_URL: ${NEON_DATABASE_URL:-postgres://chakki:${POSTGRES_PASSWORD}@postgres:5432/chakki}
       PORT: 4000
       TZ: Asia/Karachi
       BACKUP_DIR: /backups

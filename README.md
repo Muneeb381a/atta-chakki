@@ -9,6 +9,11 @@ The first visit creates the owner account. Then set today's rates.
 
 Docker Desktop must be set to start with Windows for the app to come up by itself.
 
+## Database
+By default the data stays in the local Postgres container. Set `NEON_DATABASE_URL` in `.env` to keep it
+in Neon instead; the shop PC then needs internet for every entry. Tests always use the local database.
+After changing it run `docker compose up -d --build`.
+
 ## Backup and restore
 - The app backs up shortly after it starts and then every hour, one file per day in `backups/`
   (30 days are kept). Settings has a "Back up now" button.

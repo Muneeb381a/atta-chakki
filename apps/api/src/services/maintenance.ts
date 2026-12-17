@@ -21,8 +21,11 @@ export async function runBackup(): Promise<string> {
   const partial = `${target}.partial`;
   const url = new URL(env.DATABASE_URL);
   try {
-    await run('pg_dump', ['-Fc', '-f', partial, '-h', url.hostname, '-p', url.port || '5432', '-U', url.username, url.pathname.slice(1)], {
-      env: { ...process.env, PGPASSWORD: decodeURIComponent(url.password) },
+    // Neon's pooled address is not meant for pg_dump; the direct one has no "-pooler".
+    const host = url.hostname.replace('-pooler.', '.');
+    const sslmode = url.searchParams.get('sslmode');
+    await run('pg_dump', ['-Fc', '-f', partial, '-h', host, '-p', url.port || '5432', '-U', url.username, url.pathname.slice(1)], {
+      env: { ...process.env, PGPASSWORD: decodeURIComponent(url.password), ...(sslmode ? { PGSSLMODE: sslmode } : {}) },
     });
     await run('pg_restore', ['--list', partial]); // unreadable file -> throws
     await rename(partial, target);
