@@ -25,6 +25,7 @@ function ShopSettings({ settings }: { settings: Settings }) {
     save.mutate({
       shop_name: v.shop_name!,
       shop_phone: v.shop_phone!,
+      storage_capacity_kg: v.storage_capacity_kg!.trim(),
       receipt_footer_en: v.receipt_footer_en!,
       receipt_footer_ur: v.receipt_footer_ur!,
       wastage_warn_pct: Number(v.wastage_warn_pct),
@@ -44,6 +45,7 @@ function ShopSettings({ settings }: { settings: Settings }) {
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         {text('shop_name', 'shopName')}
         {text('shop_phone', 'phone')}
+        {text('storage_capacity_kg', 'capacityLabel', { inputMode: 'decimal', pattern: '\\d{1,8}(\\.\\d{1,3})?' })}
         {text('receipt_footer_en', 'footerEn')}
         {text('receipt_footer_ur', 'footerUr', { dir: 'rtl' })}
         {text('wastage_warn_pct', 'wastagePct', { type: 'number', min: 0, max: 100, step: 'any', required: true })}

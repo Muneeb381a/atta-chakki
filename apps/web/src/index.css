@@ -5,3 +5,20 @@ body { @apply bg-stone-100 text-stone-900; }
 html[lang='ur'] body { font-family: 'Noto Nastaliq Urdu', serif; line-height: 2.1; }
 /* Numbers and receipt numbers always read left to right, also on the Urdu screen. */
 .num { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* Dashboard motion. */
+.silo-fill { transition: transform 1.6s cubic-bezier(.2, .8, .2, 1); animation: silo-pour 1.6s cubic-bezier(.2, .8, .2, 1); }
+.silo-wave { animation: silo-wave 4s linear infinite; }
+.silo-grain { opacity: 0; animation: silo-drop 1.4s ease-in infinite; }
+.rise { animation: rise .5s ease-out backwards; }
+.grow-bar { animation: grow .8s ease-out backwards; transform-origin: left; }
+html[dir='rtl'] .grow-bar { transform-origin: right; }
+@keyframes silo-pour { from { transform: translateY(268px); } }
+@keyframes silo-wave { to { transform: translateX(120px); } }
+@keyframes silo-drop { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(var(--drop)); } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .silo-fill, .silo-wave, .rise, .grow-bar { animation: none; transition: none; }
+  .silo-grain { display: none; }
+}

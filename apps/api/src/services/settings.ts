@@ -8,6 +8,8 @@ import { audit, type Tx } from './audit';
 export const settingsSchema = z.strictObject({
   shop_name: z.string().trim().max(100),
   shop_phone: z.string().trim().max(40),
+  /** Weight the godown can hold, in kg; empty until the Owner enters it. */
+  storage_capacity_kg: z.string().regex(/^(\d{1,8}(\.\d{1,3})?)?$/, 'Enter a weight'),
   receipt_footer_en: z.string().trim().max(300),
   receipt_footer_ur: z.string().trim().max(300),
   wastage_warn_pct: z.number().min(0).max(100),
@@ -21,6 +23,7 @@ export type Settings = z.infer<typeof settingsSchema>;
 const DEFAULTS: Settings = {
   shop_name: 'Atta Chakki',
   shop_phone: '',
+  storage_capacity_kg: '',
   receipt_footer_en: 'Thank you',
   receipt_footer_ur: 'شکریہ',
   wastage_warn_pct: 8,

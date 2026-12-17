@@ -4,6 +4,7 @@ import { api } from './api';
 export interface Settings {
   shop_name: string;
   shop_phone: string;
+  storage_capacity_kg: string;
   receipt_footer_en: string;
   receipt_footer_ur: string;
   wastage_warn_pct: number;
