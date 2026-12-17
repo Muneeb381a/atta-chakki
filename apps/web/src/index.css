@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+
+html { font-size: 17px; }
+body { @apply bg-stone-100 text-stone-900; }
+html[lang='ur'] body { font-family: 'Noto Nastaliq Urdu', serif; line-height: 2.1; }
+/* Numbers and receipt numbers always read left to right, also on the Urdu screen. */
+.num { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }

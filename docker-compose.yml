@@ -1,0 +1,45 @@
+name: atta-chakki
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chakki
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: chakki
+      TZ: Asia/Karachi
+      PGTZ: Asia/Karachi
+    ports:
+      - '127.0.0.1:5447:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chakki -d chakki']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://chakki:${POSTGRES_PASSWORD}@postgres:5432/chakki
+      PORT: 4000
+      TZ: Asia/Karachi
+      BACKUP_DIR: /backups
+    volumes:
+      - ${BACKUP_FOLDER:-./backups}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    restart: unless-stopped
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
