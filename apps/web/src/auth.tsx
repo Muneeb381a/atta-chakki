@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { api, setAuthLostHandler } from './api';
+import { Chakki, Splash } from './components/Chakki';
 import { useI18n } from './i18n';
 import type { Settings } from './settings';
 import { Button, Card, ErrorNote, Field } from './ui';
@@ -48,8 +49,9 @@ function Screen({ mode, onDone, askKey = false }: { mode: keyof typeof schemas; 
   const title = { setup: t('setupTitle'), login: t('loginTitle'), unlock: t('lockedTitle') }[mode];
 
   return (
-    <main className="mx-auto max-w-sm p-4 pt-16">
-      <Card>
+    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#163a31] to-[#0b1f1a] p-4">
+      <Card className="w-full max-w-sm !p-6">
+        <Chakki className="mx-auto size-28" />
         <h1 className="mb-4 text-2xl font-bold">{title}</h1>
         <form className="space-y-4" onSubmit={form.handleSubmit((v) => submit.mutate(v))}>
           {mode !== 'unlock' && field('username', 'text', t('username'))}
@@ -73,13 +75,19 @@ function Screen({ mode, onDone, askKey = false }: { mode: keyof typeof schemas; 
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: ['auth'], queryFn: () => api<Status>('/auth/status') });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['auth'] });
   const unlocked = !!status.data?.user && !status.data.locked;
 
   useEffect(() => setAuthLostHandler(refresh));
+
+  // Long enough for the mill to be seen turning when the app starts.
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStarted(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Lock the screen after the idle time chosen in Settings.
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings'), enabled: unlocked });
@@ -100,7 +108,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, [unlocked, idleMs]);
 
-  if (status.isPending) return <p className="p-8 text-center">{t('loading')}</p>;
+  if (status.isPending || !started) return <Splash />;
   if (status.isError) {
     return (
       <div className="mx-auto max-w-sm p-8">

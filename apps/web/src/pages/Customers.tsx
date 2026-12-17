@@ -1,12 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { api, type Customer } from '../api';
+import { PageLoader } from '../components/Chakki';
+import { Icon } from '../components/Icon';
+import { Empty, PageHeader, Pager } from '../components/kit';
 import { useI18n } from '../i18n';
 import { Button, Card, ErrorNote, Field, Kg } from '../ui';
+import { Avatar, CustomerFilters, useCustomerList } from './customerList';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'required').max(100),
@@ -62,41 +66,38 @@ export function CustomerForm({ customer, onSaved, onCancel }: {
 export function Customers() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [q, setQ] = useState('');
-  const [archived, setArchived] = useState(false);
   const [adding, setAdding] = useState(false);
-  const list = useQuery({
-    queryKey: ['customers', q, archived],
-    queryFn: () => api<Customer[]>(`/customers?q=${encodeURIComponent(q)}&archived=${archived ? 1 : 0}`),
-    placeholderData: (previous) => previous,
-  });
+  const list = useCustomerList();
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-60 flex-1">
-          <Field label={t('search')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        </div>
+      <PageHeader icon="people" title={t('customers')}>
         <Button tone="primary" onClick={() => setAdding(true)}>{t('newCustomer')}</Button>
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-        {t('showArchived')}
-      </label>
-      {adding && <CustomerForm onSaved={(c) => navigate(`/customers/${c.id}`)} onCancel={() => setAdding(false)} />}
+      </PageHeader>
+      {adding && <CustomerForm onSaved={(saved) => navigate(`/customers/${saved.id}`)} onCancel={() => setAdding(false)} />}
+      <CustomerFilters list={list} showArchived />
       <ErrorNote error={list.error} />
-      <Card className="divide-y divide-stone-100 !p-0">
-        {list.data?.length === 0 && <p className="p-4 text-stone-500">{t('noCustomers')}</p>}
-        {list.data?.map((c) => (
-          <Link key={c.id} to={`/customers/${c.id}`} className="flex items-center justify-between gap-3 p-3 hover:bg-amber-50">
-            <span>
-              <span className="font-semibold">{c.name}</span>
-              {c.phone && <span className="num ms-3 text-sm text-stone-500">{c.phone}</span>}
-            </span>
-            <span className="font-bold"><Kg value={c.walletKg} /></span>
-          </Link>
+      {list.loading && <PageLoader />}
+      {!list.loading && list.paged.total === 0 && <Empty text={t('noCustomers')} />}
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {list.paged.rows.map((row, i) => (
+          <li key={row.id} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
+            <Link
+              to={`/customers/${row.id}`}
+              className="group flex items-center gap-3 rounded-2xl border border-[#e7dcc3] bg-[#fffdf7] p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-[#e0a526] hover:shadow-md"
+            >
+              <Avatar name={row.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{row.name}</span>
+                {row.phone && <span className="num text-sm text-stone-500">{row.phone}</span>}
+              </span>
+              <span className="font-bold whitespace-nowrap"><Kg value={row.walletKg} /></span>
+              <Icon name="chevron" className="size-4 rotate-180 text-stone-400 transition group-hover:translate-x-1 rtl:rotate-0" />
+            </Link>
+          </li>
         ))}
-      </Card>
+      </ul>
+      <Pager paged={list.paged} />
     </div>
   );
 }

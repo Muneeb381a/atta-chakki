@@ -33,15 +33,15 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'plain' | 'danger'; ref?: Ref<HTMLButtonElement> }) {
   const tones = {
-    primary: 'bg-amber-700 text-white hover:bg-amber-800',
-    plain: 'bg-white border border-stone-300 hover:bg-stone-50',
+    primary: 'bg-gradient-to-br from-[#24574a] to-[#153a31] text-white shadow-md hover:shadow-lg hover:brightness-110',
+    plain: 'bg-white border border-[#e0d5ba] hover:bg-[#fbf1d6]',
     danger: 'bg-white border border-red-300 text-red-700 hover:bg-red-50',
   };
   return (
     <button
       type="button"
       {...props}
-      className={`rounded-lg px-4 py-2.5 font-semibold focus:outline-3 focus:outline-amber-500 disabled:opacity-50 ${tones[tone]} ${className}`}
+      className={`rounded-xl px-4 py-2.5 font-semibold transition active:scale-95 focus:outline-3 focus:outline-amber-500 disabled:opacity-50 ${tones[tone]} ${className}`}
     />
   );
 }
@@ -59,7 +59,7 @@ export function Field({
         autoComplete="off"
         {...props}
         aria-invalid={!!error}
-        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-xl focus:outline-3 focus:outline-amber-500 aria-invalid:border-red-500"
+        className="w-full rounded-xl border border-[#e0d5ba] bg-white px-3 py-2.5 text-xl transition focus:outline-3 focus:outline-amber-500 aria-invalid:border-red-500"
       />
       {error && <span className="mt-1 block text-sm text-red-700">{isWord(error) ? t(error) : error}</span>}
     </label>
@@ -67,7 +67,7 @@ export function Field({
 }
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
-  <div className={`rounded-xl border border-stone-200 bg-white p-4 shadow-sm ${className}`}>{children}</div>
+  <div className={`rise rounded-2xl border border-[#e7dcc3] bg-[#fffdf7] p-4 shadow-sm ${className}`}>{children}</div>
 );
 
 export function ErrorNote({ error }: { error: unknown }) {

@@ -1,26 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import { api } from '../api';
+import { PageLoader } from '../components/Chakki';
+import { monthRange, shopDay, type Range } from '../components/dates';
+import { Icon, type IconName } from '../components/Icon';
+import { Chips, DataTable, PageHeader, Pager, SearchBox, usePaged, type Column } from '../components/kit';
 import { useI18n, isWord, type Word } from '../i18n';
 import { Button, Card, ErrorNote, Field, Kg, Line, Rs } from '../ui';
 import { CloseDay, useDayReport } from './CloseDay';
 
 const TABS = ['daily', 'balances', 'wastage', 'stock', 'audit'] as const;
-
-function Table({ head, children }: { head: Word[]; children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <table className="w-full">
-      <thead>
-        <tr className="text-sm text-stone-500">
-          {head.map((w) => <th key={w} className="p-1 text-start font-medium">{t(w)}</th>)}
-        </tr>
-      </thead>
-      <tbody className="[&_td]:p-1 [&_tr]:border-t [&_tr]:border-stone-100">{children}</tbody>
-    </table>
-  );
-}
 
 const when = (iso: string) => (
   <span className="num">{new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Karachi', dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -33,10 +23,17 @@ function Daily() {
   const s = report.data?.totals;
   return (
     <div className="space-y-3">
-      <div className="max-w-60 print:hidden">
+      <div className="flex flex-wrap items-end gap-3 print:hidden">
+        <Chips
+          label={t('date')}
+          value={date === shopDay(-1) ? 'yesterday' : !date || date === shopDay() ? 'today' : 'other'}
+          onChange={(v) => setDate(v === 'yesterday' ? shopDay(-1) : '')}
+          options={[['today', t('today')], ['yesterday', t('yesterday')]]}
+        />
         <Field type="date" label={t('date')} value={date || (s?.date ?? '')} onChange={(e) => setDate(e.target.value)} />
       </div>
       <ErrorNote error={report.error} />
+      {!s && !report.error && <PageLoader />}
       {s && (
         <Card>
           <h2 className="mb-2 text-xl font-bold">{t('t_daily')} <span className="num">{s.date}</span></h2>
@@ -57,27 +54,40 @@ function Daily() {
   );
 }
 
+interface Balance { id: number; name: string; phone: string | null; walletKg: string }
+
 function Balances() {
   const { t } = useI18n();
+  const [text, setText] = useState('');
   const data = useQuery({
     queryKey: ['balances'],
-    queryFn: () => api<{ totalKg: string; customers: { id: number; name: string; phone: string | null; walletKg: string }[] }>('/reports/wheat-balances'),
+    queryFn: () => api<{ totalKg: string; customers: Balance[] }>('/reports/wheat-balances'),
   });
+  const wanted = text.trim().toLowerCase();
+  const paged = usePaged(
+    (data.data?.customers ?? []).filter((c) => `${c.name} ${c.phone ?? ''}`.toLowerCase().includes(wanted)),
+    15,
+    wanted,
+  );
   return (
-    <Card>
+    <Card className="space-y-3">
       <ErrorNote error={data.error} />
+      {!data.data && !data.error && <PageLoader />}
       {data.data && (
         <>
           <Line label={t('heldTotal')} strong><Kg value={data.data.totalKg} man /></Line>
-          <Table head={['name', 'phone', 'wallet']}>
-            {data.data.customers.map((c) => (
-              <tr key={c.id}>
-                <td><Link className="underline" to={`/customers/${c.id}`}>{c.name}</Link></td>
-                <td><span className="num">{c.phone}</span></td>
-                <td><Kg value={c.walletKg} /></td>
-              </tr>
-            ))}
-          </Table>
+          <div className="flex"><SearchBox value={text} onChange={setText} placeholder={t('search')} /></div>
+          <DataTable
+            columns={[
+              { head: t('name'), cell: (c) => <Link className="font-semibold underline" to={`/customers/${c.id}`}>{c.name}</Link> },
+              { head: t('phone'), cell: (c) => <span className="num">{c.phone}</span> },
+              { head: t('wallet'), cell: (c) => <Kg value={c.walletKg} /> },
+            ]}
+            rows={paged.rows}
+            rowKey={(c) => c.id}
+            empty={t('noMatch')}
+          />
+          <Pager paged={paged} />
         </>
       )}
     </Card>
@@ -85,52 +95,71 @@ function Balances() {
 }
 
 interface Wastage { grossKg: string; kachraKg: string; pct: string }
+type MonthRow = Wastage & { month: string };
+type CustomerRow = Wastage & { customerId: number | null; name: string | null };
 
 function WastageTab() {
   const { t } = useI18n();
   const [range, setRange] = useState({ from: '', to: '' });
+  const [text, setText] = useState('');
   const query = new URLSearchParams(Object.entries(range).filter(([, v]) => v !== '')).toString();
   const data = useQuery({
     queryKey: ['wastage', query],
-    queryFn: () =>
-      api<{ months: (Wastage & { month: string })[]; customers: (Wastage & { customerId: number | null; name: string | null })[] }>(
-        `/reports/wastage?${query}`,
-      ),
+    queryFn: () => api<{ months: MonthRow[]; customers: CustomerRow[] }>(`/reports/wastage?${query}`),
   });
-  const figures = (row: Wastage) => (
-    <>
-      <td><Kg value={row.grossKg} /></td>
-      <td><Kg value={row.kachraKg} /></td>
-      <td><span className="num font-semibold">{row.pct}%</span></td>
-    </>
+  const wanted = text.trim().toLowerCase();
+  const months = usePaged(data.data?.months ?? [], 12, query);
+  const people = usePaged(
+    (data.data?.customers ?? []).filter((c) => (c.name ?? t('pisai')).toLowerCase().includes(wanted)),
+    10,
+    `${query}|${wanted}`,
   );
+  const figures: Column<Wastage>[] = [
+    { head: t('grossKg'), cell: (row) => <Kg value={row.grossKg} /> },
+    { head: t('kachraKg'), cell: (row) => <Kg value={row.kachraKg} /> },
+    { head: t('pct'), cell: (row) => <strong className="num">{row.pct}%</strong> },
+  ];
   return (
     <div className="space-y-3">
+      <Chips
+        label={t('filter')}
+        value={(['all', 'thisMonth', 'lastMonth'] as const).find((r) => monthRange(r).from === range.from && monthRange(r).to === range.to) ?? ('custom' as Range)}
+        onChange={(r) => setRange(monthRange(r))}
+        options={[['all', t('allTime')], ['thisMonth', t('thisMonth')], ['lastMonth', t('lastMonth')]]}
+      />
       <div className="grid max-w-md grid-cols-2 gap-3 print:hidden">
         <Field type="date" label={t('from')} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
         <Field type="date" label={t('to')} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
       </div>
       <p className="text-sm text-stone-600">{t('wastageNote')}</p>
       <ErrorNote error={data.error} />
+      {!data.data && !data.error && <PageLoader />}
       <Card>
         <h2 className="text-xl font-bold">{t('byMonth')}</h2>
-        <Table head={['month', 'grossKg', 'kachraKg', 'pct']}>
-          {data.data?.months.map((m) => (
-            <tr key={m.month}><td><span className="num">{m.month}</span></td>{figures(m)}</tr>
-          ))}
-        </Table>
+        <DataTable
+          columns={[{ head: t('month'), cell: (m: MonthRow) => <span className="num">{m.month}</span> }, ...figures]}
+          rows={months.rows}
+          rowKey={(m) => m.month}
+          empty={t('noHistory')}
+        />
+        <Pager paged={months} />
       </Card>
-      <Card>
+      <Card className="space-y-3">
         <h2 className="text-xl font-bold">{t('byCustomer')}</h2>
-        <Table head={['name', 'grossKg', 'kachraKg', 'pct']}>
-          {data.data?.customers.map((c) => (
-            <tr key={c.customerId ?? 'walkin'}><td>{c.name ?? t('pisai')}</td>{figures(c)}</tr>
-          ))}
-        </Table>
+        <div className="flex"><SearchBox value={text} onChange={setText} placeholder={t('searchName')} /></div>
+        <DataTable
+          columns={[{ head: t('name'), cell: (c: CustomerRow) => c.name ?? t('pisai') }, ...figures]}
+          rows={people.rows}
+          rowKey={(c) => c.customerId ?? 'walkin'}
+          empty={t('noMatch')}
+        />
+        <Pager paged={people} />
       </Card>
     </div>
   );
 }
+
+interface Count { id: number; createdAt: string; countedKg: string; expectedKg: string; differenceKg: string; note: string | null }
 
 function Stock() {
   const { t } = useI18n();
@@ -138,10 +167,7 @@ function Stock() {
   const [note, setNote] = useState('');
   const data = useQuery({
     queryKey: ['stock'],
-    queryFn: () =>
-      api<{ expectedKg: string; history: { id: number; createdAt: string; countedKg: string; expectedKg: string; differenceKg: string; note: string | null }[] }>(
-        '/reports/stock-check',
-      ),
+    queryFn: () => api<{ expectedKg: string; history: Count[] }>('/reports/stock-check'),
   });
   const save = useMutation({
     mutationFn: () => api('/reports/stock-check', { body: { countedKg: counted.trim(), ...(note.trim() ? { note: note.trim() } : {}) } }),
@@ -150,6 +176,7 @@ function Stock() {
       setNote('');
     },
   });
+  const paged = usePaged(data.data?.history ?? [], 10);
   return (
     <div className="space-y-3">
       <Card>
@@ -169,18 +196,20 @@ function Stock() {
           </div>
         </form>
       </Card>
-      <Card className="overflow-x-auto">
-        <Table head={['date', 'counted', 'expected', 'difference', 'notes']}>
-          {data.data?.history.map((h) => (
-            <tr key={h.id}>
-              <td>{when(h.createdAt)}</td>
-              <td><Kg value={h.countedKg} /></td>
-              <td><Kg value={h.expectedKg} /></td>
-              <td className={h.differenceKg.startsWith('-') ? 'font-semibold text-red-700' : 'font-semibold'}><Kg value={h.differenceKg} /></td>
-              <td>{h.note}</td>
-            </tr>
-          ))}
-        </Table>
+      <Card>
+        <DataTable
+          columns={[
+            { head: t('date'), cell: (h) => when(h.createdAt) },
+            { head: t('counted'), cell: (h) => <Kg value={h.countedKg} /> },
+            { head: t('expected'), cell: (h) => <Kg value={h.expectedKg} /> },
+            { head: t('difference'), cell: (h) => <strong className={h.differenceKg.startsWith('-') ? 'text-red-700' : ''}><Kg value={h.differenceKg} /></strong> },
+            { head: t('notes'), cell: (h) => h.note },
+          ]}
+          rows={paged.rows}
+          rowKey={(h) => h.id}
+          empty={t('noHistory')}
+        />
+        <Pager paged={paged} />
       </Card>
     </div>
   );
@@ -213,21 +242,19 @@ function Audit() {
   const label = (name: string) => (isWord(`a_${name}`) ? t(`a_${name}` as Word) : name);
   return (
     <div className="space-y-3">
-      <select
-        className="rounded-lg border border-stone-300 bg-white px-3 py-2"
+      <Chips
+        label={t('filter')}
         value={table}
-        onChange={(e) => {
-          setTable(e.target.value);
+        onChange={(v) => {
+          setTable(v);
           setPages([]);
         }}
-      >
-        <option value="">{t('everything')}</option>
-        {AUDITED.map((name) => <option key={name} value={name}>{label(name)}</option>)}
-      </select>
+        options={[['', t('everything')], ...AUDITED.map((name) => [name, label(name)] as const)]}
+      />
       <ErrorNote error={data.error} />
       <Card className="divide-y divide-stone-100">
         {data.data?.map((row) => (
-          <details key={row.id} className="py-2">
+          <details key={row.id} className="rounded-lg px-1 py-2 transition-colors open:bg-[#fbf5e2]">
             <summary className="cursor-pointer">
               {when(row.createdAt)} <span className="mx-2 font-semibold">{label(row.action)}</span>
               {label(row.tableName)} {row.recordId !== null && <span className="num">#{row.recordId}</span>}
@@ -248,6 +275,7 @@ function Audit() {
 }
 
 const VIEWS = { daily: Daily, balances: Balances, wastage: WastageTab, stock: Stock, audit: Audit };
+const TAB_ICONS: Record<(typeof TABS)[number], IconName> = { daily: 'receipt', balances: 'bank', wastage: 'dust', stock: 'in', audit: 'search' };
 
 export function Reports() {
   const { t } = useI18n();
@@ -255,18 +283,22 @@ export function Reports() {
   const View = VIEWS[tab];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1 print:hidden">
+      <PageHeader icon="chart" title={t('reports')}>
+        {tab !== 'audit' && <Button onClick={() => window.print()}>{t('printPage')}</Button>}
+      </PageHeader>
+      <div className="flex gap-1 overflow-x-auto rounded-2xl bg-[#ece4d0] p-1 print:hidden">
         {TABS.map((name) => (
           <NavLink
             key={name}
             to={`/reports/${name}`}
-            className={`rounded-lg px-3 py-1.5 font-semibold ${tab === name ? 'bg-stone-800 text-white' : 'border border-stone-300 bg-white'}`}
+            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${
+              tab === name ? 'bg-[#1f4a3e] text-white shadow' : 'text-stone-600 hover:bg-white/70'
+            }`}
           >
+            <Icon name={TAB_ICONS[name]} className="size-4" />
             {t(`t_${name}`)}
           </NavLink>
         ))}
-        <span className="flex-1" />
-        {tab !== 'audit' && <Button onClick={() => window.print()}>{t('printPage')}</Button>}
       </div>
       <View />
     </div>

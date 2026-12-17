@@ -2,10 +2,13 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Customer } from '../api';
-import { useI18n, type Word } from '../i18n';
+import { PageLoader } from '../components/Chakki';
+import { Icon } from '../components/Icon';
+import { Chips, DataTable, PageHeader, Pager, SearchBox, usePaged, type Column } from '../components/kit';
+import { useI18n } from '../i18n';
 import { printReceipt } from '../print';
 import { sendReceipt } from '../whatsapp';
-import { Button, Card, ErrorNote, Kg } from '../ui';
+import { Button, Card, ErrorNote, Field, Kg } from '../ui';
 import { CustomerForm } from './Customers';
 import { useVoid } from './useVoid';
 
@@ -30,6 +33,19 @@ export function CustomerProfile() {
     queryFn: () => api<{ customer: Customer; rows: Row[] }>(`/customers/${id}/statement`),
   });
   const voiding = useVoid();
+  const [type, setType] = useState<'all' | Row['type']>('all');
+  const [receipt, setReceipt] = useState('');
+  const [range, setRange] = useState({ from: '', to: '' });
+  const wanted = receipt.trim().toLowerCase();
+  // Newest first, then whatever the filters leave.
+  const found = [...(data.data?.rows ?? [])].reverse().filter(
+    (r) =>
+      (type === 'all' || r.type === type) &&
+      (!wanted || (r.receiptNo ?? '').toLowerCase().includes(wanted)) &&
+      (!range.from || r.date >= range.from) &&
+      (!range.to || r.date <= range.to),
+  );
+  const paged = usePaged(found, 10, `${type}|${wanted}|${range.from}|${range.to}`);
   const manage = useMutation({
     mutationFn: (action: 'archive' | 'unarchive' | 'delete') =>
       action === 'delete'
@@ -38,98 +54,90 @@ export function CustomerProfile() {
     onSuccess: (_r, action) => action === 'delete' && navigate('/customers'),
   });
 
-  if (!data.data) return data.error ? <ErrorNote error={data.error} /> : <p>{t('loading')}</p>;
+  if (!data.data) return data.error ? <ErrorNote error={data.error} /> : <PageLoader />;
   const { customer, rows } = data.data;
   // An entry that has a "void" row is cancelled: no more actions on any of its rows.
   const cancelled = new Set(rows.filter((r) => r.type === 'void').map((r) => `${r.refTable}:${r.refId}`));
-  const action = 'rounded-lg bg-amber-700 px-4 py-3 text-center text-lg font-semibold text-white hover:bg-amber-800';
+  const isOpen = (row: Row) => row.type !== 'void' && !cancelled.has(`${row.refTable}:${row.refId}`);
+  const action = 'flex items-center justify-center gap-2 rounded-2xl px-4 py-4 text-center text-lg font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg';
+  const small = 'rounded-lg border border-[#e0d5ba] bg-white px-2 py-1 text-sm hover:bg-[#fbf1d6]';
+
+  const columns: Column<Row>[] = [
+    { head: t('date'), cell: (row) => <span className="num">{row.date}</span> },
+    { head: t('receipt'), cell: (row) => <span className="num">{row.receiptNo}</span> },
+    { head: t('type'), cell: (row) => t(`t_${row.type}`) },
+    { head: t('change'), cell: (row) => <span className={row.deltaKg.startsWith('-') ? 'text-[#8c1f0f]' : 'text-[#14532d]'}><Kg value={row.deltaKg} /></span> },
+    { head: t('balance'), cell: (row) => <strong><Kg value={row.balanceKg} /></strong> },
+    {
+      head: '',
+      cell: (row) =>
+        row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
+          <span className="flex flex-wrap justify-end gap-1">
+            <button type="button" className={small} onClick={() => printReceipt(row.refTable, row.refId)}>{t('printShort')}</button>
+            <button type="button" className={small} onClick={() => void sendReceipt(row.refTable, row.refId)}>{t('whatsapp')}</button>
+            {isOpen(row) && (
+              <>
+                <Link className={small} to={`/correct/${row.refTable}/${row.refId}`}>{t('correct')}</Link>
+                <button type="button" className={`${small} text-red-700`} onClick={() => voiding.ask(row.refTable, row.refId)}>{t('voidEntry')}</button>
+              </>
+            )}
+          </span>
+        ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">{customer.name}</h1>
-            <div className="num text-stone-500">{customer.phone}</div>
-            <div className="text-stone-500">{customer.address}</div>
-          </div>
-          <div className="text-end">
-            <div className="text-stone-600">{t('wallet')}</div>
-            <div className="text-3xl font-bold"><Kg value={customer.walletKg} man /></div>
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button onClick={() => navigate('statement')}>{t('statement')}</Button>
-          <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
-          <Button onClick={() => manage.mutate(customer.archivedAt ? 'unarchive' : 'archive')}>
-            {t(customer.archivedAt ? 'unarchive' : 'archive')}
+      <PageHeader icon="people" title={customer.name} hint={<><span className="num">{customer.phone}</span> {customer.address}</>}>
+        <Button onClick={() => navigate('statement')}>{t('statement')}</Button>
+        <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
+        <Button onClick={() => manage.mutate(customer.archivedAt ? 'unarchive' : 'archive')}>
+          {t(customer.archivedAt ? 'unarchive' : 'archive')}
+        </Button>
+        {rows.length === 0 && (
+          <Button tone="danger" onClick={() => window.confirm(t('confirmRemove')) && manage.mutate('delete')}>
+            {t('remove')}
           </Button>
-          {rows.length === 0 && (
-            <Button tone="danger" onClick={() => window.confirm(t('confirmRemove')) && manage.mutate('delete')}>
-              {t('remove')}
-            </Button>
-          )}
-        </div>
-      </Card>
+        )}
+      </PageHeader>
+      <section className="rise flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-br from-[#163a31] to-[#0d241f] p-5 text-[#f6f1e2] shadow-lg">
+        <span className="text-lg text-[#cfe0d6]">{t('wallet')}</span>
+        <span className="text-4xl font-bold"><Kg value={customer.walletKg} man /></span>
+      </section>
       {editing && <CustomerForm customer={customer} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />}
       <ErrorNote error={manage.error ?? voiding.error} />
       {!customer.archivedAt && (
         <div className="grid gap-2 sm:grid-cols-3">
-          <Link to="deposit" className={action}>{t('newDeposit')}</Link>
-          <Link to="issue" className={action}>{t('issueAtta')}</Link>
-          <Link to="return" className={action}>{t('returnWheat')}</Link>
+          <Link to="deposit" className={`${action} bg-gradient-to-br from-[#24574a] to-[#153a31]`}><Icon name="in" />{t('newDeposit')}</Link>
+          <Link to="issue" className={`${action} bg-gradient-to-br from-[#a8690f] to-[#7c4a05]`}><Icon name="atta" />{t('issueAtta')}</Link>
+          <Link to="return" className={`${action} bg-gradient-to-br from-[#57534e] to-[#33302c]`}><Icon name="back" />{t('returnWheat')}</Link>
         </div>
       )}
-      <Card className="overflow-x-auto">
-        <h2 className="mb-2 text-xl font-bold">{t('history')}</h2>
-        {rows.length === 0 ? (
-          <p className="text-stone-500">{t('noHistory')}</p>
-        ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="text-sm text-stone-500">
-                {(['date', 'receipt', 'type', 'change', 'balance'] as Word[]).map((w) => (
-                  <th key={w} className="p-1 text-start font-medium">{t(w)}</th>
-                ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {[...rows].reverse().map((row) => {
-                const open = row.type !== 'void' && !cancelled.has(`${row.refTable}:${row.refId}`);
-                return (
-                  <tr key={row.id} className={`border-t border-stone-100 ${open ? '' : 'text-stone-400'}`}>
-                    <td className="p-1"><span className="num">{row.date}</span></td>
-                    <td className="p-1"><span className="num">{row.receiptNo}</span></td>
-                    <td className="p-1">{t(`t_${row.type}`)}</td>
-                    <td className="p-1"><Kg value={row.deltaKg} /></td>
-                    <td className="p-1 font-semibold"><Kg value={row.balanceKg} /></td>
-                    <td className="p-1 text-end whitespace-nowrap">
-                      {row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
-                        <button type="button" className="me-3 underline" onClick={() => printReceipt(row.refTable, row.refId)}>
-                          {t('printShort')}
-                        </button>
-                      )}
-                      {row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
-                        <button type="button" className="me-3 underline" onClick={() => void sendReceipt(row.refTable, row.refId)}>
-                          {t('whatsapp')}
-                        </button>
-                      )}
-                      {open && row.type !== 'safai_fee_wallet' && (
-                        <>
-                          <Link className="me-3 underline" to={`/correct/${row.refTable}/${row.refId}`}>{t('correct')}</Link>
-                          <button type="button" className="text-red-700 underline" onClick={() => voiding.ask(row.refTable, row.refId)}>
-                            {t('voidEntry')}
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <Card className="space-y-3">
+        <h2 className="text-xl font-bold">{t('history')}</h2>
+        {rows.length > 0 && (
+          <>
+            <Chips
+              label={t('type')}
+              value={type}
+              onChange={setType}
+              options={[['all', t('allOnes')], ['deposit', t('t_deposit')], ['issue', t('t_issue')], ['withdrawal', t('t_withdrawal')], ['void', t('t_void')]]}
+            />
+            <div className="flex flex-wrap items-end gap-2">
+              <SearchBox value={receipt} onChange={setReceipt} placeholder={t('searchReceipt')} />
+              <Field type="date" label={t('from')} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+              <Field type="date" label={t('to')} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            </div>
+          </>
         )}
+        <DataTable
+          columns={columns}
+          rows={paged.rows}
+          rowKey={(row) => row.id}
+          rowClass={(row) => (isOpen(row) ? '' : 'text-stone-400')}
+          empty={rows.length === 0 ? t('noHistory') : t('noMatch')}
+        />
+        <Pager paged={paged} />
       </Card>
     </div>
   );

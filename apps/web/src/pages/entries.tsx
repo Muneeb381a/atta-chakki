@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../api';
+import { Chips, DataTable, Pager, SearchBox, usePaged, type Column } from '../components/kit';
 import { useI18n } from '../i18n';
 import { printReceipt } from '../print';
 import { sendReceipt } from '../whatsapp';
@@ -14,7 +15,11 @@ function CustomerEntry({ Form }: { Form: typeof DepositForm }) {
   const navigate = useNavigate();
   // Changing the key gives an empty form for the next entry.
   const [round, setRound] = useState(0);
-  return <Form key={round} customerId={id} onDone={() => navigate(`/customers/${id}`)} onNew={() => setRound(round + 1)} />;
+  return (
+    <div className="mx-auto max-w-xl">
+      <Form key={round} customerId={id} onDone={() => navigate(`/customers/${id}`)} onNew={() => setRound(round + 1)} />
+    </div>
+  );
 }
 
 export const DepositPage = () => <CustomerEntry Form={DepositForm} />;
@@ -36,42 +41,57 @@ export function PisaiPage() {
   const [round, setRound] = useState(0);
   const jobs = useQuery({ queryKey: ['pisai'], queryFn: () => api<Job[]>('/pisai') });
   const voiding = useVoid();
+  const [status, setStatus] = useState<'all' | Job['status']>('all');
+  const [text, setText] = useState('');
+  const wanted = text.trim().toLowerCase();
+  const found = (jobs.data ?? []).filter(
+    (j) => (status === 'all' || j.status === status) && `${j.receiptNo} ${j.customerLabel ?? ''}`.toLowerCase().includes(wanted),
+  );
+  const paged = usePaged(found, 10, `${status}|${wanted}`);
+  const small = 'rounded-lg border border-[#e0d5ba] bg-white px-2 py-1 text-sm hover:bg-[#fbf1d6]';
+  const columns: Column<Job>[] = [
+    { head: t('receipt'), cell: (job) => <span className="num">{job.receiptNo}</span> },
+    { head: t('name'), cell: (job) => job.customerLabel },
+    { head: t('netKg'), cell: (job) => <Kg value={job.netKg} /> },
+    { head: t('fee'), cell: (job) => <strong><Rs value={job.fee} /></strong> },
+    {
+      head: '',
+      cell: (job) => (
+        <span className="flex flex-wrap justify-end gap-1">
+          <button type="button" className={small} onClick={() => printReceipt('pisai', job.id)}>{t('printShort')}</button>
+          <button type="button" className={small} onClick={() => void sendReceipt('pisai', job.id)}>{t('whatsapp')}</button>
+          {job.status === 'active' && (
+            <>
+              <Link className={small} to={`/correct/pisai/${job.id}`}>{t('correct')}</Link>
+              <button type="button" className={`${small} text-red-700`} onClick={() => voiding.ask('pisai', job.id)}>{t('voidEntry')}</button>
+            </>
+          )}
+        </span>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
-      <PisaiForm key={round} onDone={() => navigate('/')} onNew={() => setRound(round + 1)} />
+      <div className="mx-auto max-w-xl">
+        <PisaiForm key={round} onDone={() => navigate('/')} onNew={() => setRound(round + 1)} />
+      </div>
       <ErrorNote error={voiding.error} />
       {!!jobs.data?.length && (
-        <Card className="overflow-x-auto">
-          <h2 className="mb-2 text-xl font-bold">{t('todaysJobs')}</h2>
-          <table className="w-full">
-            <tbody>
-              {jobs.data.map((job) => (
-                <tr key={job.id} className={`border-t border-stone-100 ${job.status === 'void' ? 'text-stone-400 line-through' : ''}`}>
-                  <td className="p-1"><span className="num">{job.receiptNo}</span></td>
-                  <td className="p-1">{job.customerLabel}</td>
-                  <td className="p-1"><Kg value={job.netKg} /></td>
-                  <td className="p-1"><Rs value={job.fee} /></td>
-                  <td className="p-1 text-end whitespace-nowrap">
-                    <button type="button" className="me-3 underline" onClick={() => printReceipt('pisai', job.id)}>
-                      {t('printShort')}
-                    </button>
-                    <button type="button" className="me-3 underline" onClick={() => void sendReceipt('pisai', job.id)}>
-                      {t('whatsapp')}
-                    </button>
-                    {job.status === 'active' && (
-                      <>
-                        <Link className="me-3 underline" to={`/correct/pisai/${job.id}`}>{t('correct')}</Link>
-                        <button type="button" className="text-red-700 underline" onClick={() => voiding.ask('pisai', job.id)}>
-                          {t('voidEntry')}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Card className="space-y-3">
+          <h2 className="text-xl font-bold">{t('todaysJobs')}</h2>
+          <div className="flex flex-wrap gap-2">
+            <SearchBox value={text} onChange={setText} placeholder={t('searchReceipt')} />
+            <Chips label={t('filter')} value={status} onChange={setStatus} options={[['all', t('allOnes')], ['active', t('activeOnes')], ['void', t('t_void')]]} />
+          </div>
+          <DataTable
+            columns={columns}
+            rows={paged.rows}
+            rowKey={(job) => job.id}
+            rowClass={(job) => (job.status === 'void' ? 'text-stone-400 line-through' : '')}
+            empty={t('noMatch')}
+          />
+          <Pager paged={paged} />
         </Card>
       )}
     </div>

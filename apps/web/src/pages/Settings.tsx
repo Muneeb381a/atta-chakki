@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
+import { Chips, PageHeader } from '../components/kit';
 import { useI18n, type Word } from '../i18n';
 import { useSettings, type Settings } from '../settings';
 import { Button, Card, ErrorNote, Field } from '../ui';
@@ -133,12 +134,23 @@ function Backup() {
 }
 
 export function SettingsPage() {
+  const { t } = useI18n();
   const settings = useSettings();
+  const backups = useSystemStatus()?.backupsEnabled !== false;
+  const [tab, setTab] = useState<'shop' | 'security' | 'backup'>('shop');
   return (
     <div className="space-y-4">
-      {settings && <ShopSettings settings={settings} />}
-      <Credentials />
-      <Backup />
+      <PageHeader icon="gear" title={t('settings')}>
+        <Chips
+          label={t('settings')}
+          value={tab}
+          onChange={setTab}
+          options={[['shop', t('shop')], ['security', t('security')], ...(backups ? [['backup', t('backup')] as const] : [])]}
+        />
+      </PageHeader>
+      {tab === 'shop' && settings && <ShopSettings settings={settings} />}
+      {tab === 'security' && <Credentials />}
+      {tab === 'backup' && <Backup />}
     </div>
   );
 }

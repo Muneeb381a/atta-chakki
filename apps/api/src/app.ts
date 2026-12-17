@@ -8,6 +8,7 @@ import { customersRouter } from './routes/customers';
 import { entriesRouter } from './routes/entries';
 import { ratesRouter } from './routes/rates';
 import { reportsRouter } from './routes/reports';
+import { searchRouter } from './routes/search';
 import { systemRouter } from './routes/system';
 import { requireUnlocked } from './services/auth';
 
@@ -29,6 +30,7 @@ app.get('/health', async (_req, res) => {
 app.use('/auth', authRouter);
 app.use('/customers', requireUnlocked, customersRouter);
 app.use('/rates', requireUnlocked, ratesRouter);
+app.use('/search', requireUnlocked, searchRouter);
 app.use(['/deposits', '/issues', '/withdrawals', '/pisai', '/dashboard'], requireUnlocked);
 app.use(entriesRouter);
 app.use(['/cash', '/settings', '/receipts', '/system', '/backup'], requireUnlocked);

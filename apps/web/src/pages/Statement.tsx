@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, type Customer } from '../api';
+import { PageLoader } from '../components/Chakki';
+import { monthRange, type Range } from '../components/dates';
+import { Chips } from '../components/kit';
 import { useI18n } from '../i18n';
 import { useSettings } from '../settings';
 import { Button, Card, ErrorNote, Field, Kg, Line } from '../ui';
@@ -25,7 +28,7 @@ export function StatementPage() {
     queryFn: () => api<Statement>(`/customers/${id}/statement?${query}`),
   });
   const s = data.data;
-  if (!s) return data.error ? <ErrorNote error={data.error} /> : <p>{t('loading')}</p>;
+  if (!s) return data.error ? <ErrorNote error={data.error} /> : <PageLoader />;
   const closing = s.rows.at(-1)?.balanceKg ?? s.openingKg;
 
   const send = () => {
@@ -44,6 +47,12 @@ export function StatementPage() {
 
   return (
     <div className="space-y-3">
+      <Chips
+        label={t('date')}
+        value={(['thisMonth', 'lastMonth', 'all'] as const).find((r) => monthRange(r).from === range.from && monthRange(r).to === range.to) ?? ('custom' as Range)}
+        onChange={(r) => setRange(monthRange(r))}
+        options={[['all', t('allTime')], ['thisMonth', t('thisMonth')], ['lastMonth', t('lastMonth')]]}
+      />
       <div className="flex flex-wrap items-end gap-3 print:hidden">
         <Field type="date" label={t('from')} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
         <Field type="date" label={t('to')} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
@@ -56,7 +65,7 @@ export function StatementPage() {
         <h1 className="text-center text-2xl font-bold">{shop?.shop_name}</h1>
         <p className="text-center">{t('statement')}: <strong>{s.customer.name}</strong> <span className="num">{s.customer.phone}</span></p>
         <Line label={t('opening')}><Kg value={s.openingKg} /></Line>
-        <table className="w-full">
+        <table className="stack w-full">
           <thead>
             <tr className="text-sm text-stone-500">
               {(['date', 'receipt', 'type', 'change', 'balance'] as const).map((w) => (
@@ -67,11 +76,11 @@ export function StatementPage() {
           <tbody>
             {s.rows.map((r) => (
               <tr key={r.id} className="border-t border-stone-200">
-                <td className="p-1"><span className="num">{r.date}</span></td>
-                <td className="p-1"><span className="num">{r.receiptNo}</span></td>
-                <td className="p-1">{t(`t_${r.type}`)}</td>
-                <td className="p-1"><Kg value={r.deltaKg} /></td>
-                <td className="p-1 font-semibold"><Kg value={r.balanceKg} /></td>
+                <td className="p-1" data-label={t('date')}><span className="num">{r.date}</span></td>
+                <td className="p-1" data-label={t('receipt')}><span className="num">{r.receiptNo}</span></td>
+                <td className="p-1" data-label={t('type')}>{t(`t_${r.type}`)}</td>
+                <td className="p-1" data-label={t('change')}><Kg value={r.deltaKg} /></td>
+                <td className="p-1 font-semibold" data-label={t('balance')}><Kg value={r.balanceKg} /></td>
               </tr>
             ))}
           </tbody>

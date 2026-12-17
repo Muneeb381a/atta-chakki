@@ -25,6 +25,19 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
+describe('search', () => {
+  it('finds customers by name or phone digits and entries by receipt number', async () => {
+    expect((await get('/search?q=asl')).customers).toMatchObject([{ id: aslam, name: 'Aslam' }]);
+    expect((await get('/search?q=03001234567')).customers).toMatchObject([{ id: aslam }]);
+    expect((await get('/search?q=J-0001')).receipts).toMatchObject([{ kind: 'deposits', receiptNo: 'J-0001', name: 'Aslam', date: shopToday() }]);
+    expect(await get('/search?q=%25')).toEqual({ customers: [], receipts: [] });
+  });
+
+  it('needs a login', async () => {
+    expect((await request(app).get('/search?q=a')).status).toBe(401);
+  });
+});
+
 describe('reports', () => {
   it('totals the day', async () => {
     const res = await get('/reports/daily');

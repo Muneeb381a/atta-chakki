@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import { useState } from 'react';
 import { z } from 'zod';
 import { api, type CurrentRates, type RateKind } from '../api';
+import { Chips, DataTable, PageHeader, Pager, usePaged } from '../components/kit';
 import { useI18n } from '../i18n';
 import { Button, Card, ErrorNote, Field, Rate } from '../ui';
 
@@ -24,25 +26,25 @@ export function Rates() {
       api('/rates', { body: { rates: Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '')) } }),
     onSuccess: () => form.reset(),
   });
+  const [kindFilter, setKindFilter] = useState<'all' | RateKind>('all');
+  const paged = usePaged((history.data ?? []).filter((r) => kindFilter === 'all' || r.kind === kindFilter), 10, kindFilter);
   const submit = form.handleSubmit((values) => {
     if (Object.values(values).some((v) => v !== '')) save.mutate(values);
   });
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h1 className="mb-3 text-2xl font-bold">{t('todayRates')}</h1>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {KINDS.map((kind) => (
-            <div key={kind}>
-              <div className="text-stone-600">{t(kind)}</div>
-              <div className="text-3xl font-bold">
-                {current.data?.rates[kind] ? <Rate value={current.data.rates[kind]} /> : <span className="text-red-700">{t('notSet')}</span>}
-              </div>
+      <PageHeader icon="tag" title={t('todayRates')} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {KINDS.map((kind, i) => (
+          <div key={kind} className="rise rounded-2xl border border-[#e7dcc3] bg-[#fffdf7] p-3 shadow-sm" style={{ animationDelay: `${i * 60}ms` }}>
+            <div className="text-sm text-stone-600">{t(kind)}</div>
+            <div className="text-2xl font-bold">
+              {current.data?.rates[kind] ? <Rate value={current.data.rates[kind]} /> : <span className="text-red-700">{t('notSet')}</span>}
             </div>
-          ))}
-        </div>
-      </Card>
+          </div>
+        ))}
+      </div>
       <Card>
         <h2 className="mb-3 text-xl font-bold">{t('setRates')}</h2>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -61,19 +63,20 @@ export function Rates() {
           </div>
         </form>
       </Card>
-      <Card>
-        <h2 className="mb-2 text-xl font-bold">{t('rateHistory')}</h2>
-        <table className="w-full text-start">
-          <tbody>
-            {history.data?.map((row) => (
-              <tr key={row.id} className="border-t border-stone-100">
-                <td className="py-1"><span className="num">{row.effectiveFrom}</span></td>
-                <td>{t(row.kind)}</td>
-                <td className="text-end"><Rate value={row.rate} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <Card className="space-y-3">
+        <h2 className="text-xl font-bold">{t('rateHistory')}</h2>
+        <Chips label={t('filter')} value={kindFilter} onChange={setKindFilter} options={[['all', t('allOnes')], ...KINDS.map((k) => [k, t(k)] as const)]} />
+        <DataTable
+          columns={[
+            { head: t('date'), cell: (row) => <span className="num">{row.effectiveFrom}</span> },
+            { head: t('type'), cell: (row) => t(row.kind) },
+            { head: t('rate'), className: 'text-end', cell: (row) => <strong><Rate value={row.rate} /></strong> },
+          ]}
+          rows={paged.rows}
+          rowKey={(row) => row.id}
+          empty={t('noHistory')}
+        />
+        <Pager paged={paged} />
       </Card>
     </div>
   );
