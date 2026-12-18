@@ -102,14 +102,29 @@ export async function receiptText(table: EntryTable, id: number): Promise<{ phon
     timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short',
   }).format(entry.createdAt);
   const [titleEn, titleUr] = table === 'pisai_jobs' && entry.fromWallet ? OWN_WHEAT_TITLE : TITLES[table];
+  const LRM = '\u200E';
+  const rule = '━━━━━━━━━━━━━━━';
+  const icon: Record<EntryTable, string> = { deposits: '🌾', issues: '🫓', withdrawals: '↩️', pisai_jobs: '⚙️' };
+  const strongLines = lines.filter((l) => l[3]);
+  const plainLines = lines.filter((l) => !l[3]);
+  const row = ([en, ur, value]: Line) => `▫️ ${en} (${ur})${LRM}: ${value}`;
+  const big = ([en, ur, value]: Line) => `*${en} · ${ur}*${LRM}\n👉 *${value}*`;
   const text = [
-    `*${shop.shop_name}*`,
-    `${titleEn} / ${titleUr}`,
-    `${entry.receiptNo} · ${when}`,
-    name,
-    entry.status === 'void' ? 'CANCELLED / منسوخ' : '',
-    ...lines.map(([en, ur, value]) => `${en} / ${ur}: ${value}`),
-    shop.receipt_footer_ur,
+    `🏪 *${shop.shop_name}*`,
+    shop.shop_phone ? `📞 ${shop.shop_phone}` : '',
+    rule,
+    `${icon[table]} *${titleEn}* · *${titleUr}*`,
+    `🧾 ${entry.receiptNo}`,
+    `📅 ${when}`,
+    name ? `👤 *${name}*` : '',
+    entry.status === 'void' ? '\n❌ *CANCELLED · منسوخ*' : '',
+    rule,
+    ...plainLines.map(row),
+    plainLines.length && strongLines.length ? rule : '',
+    ...strongLines.flatMap((l) => [big(l), ' ']),
+    rule,
+    shop.receipt_footer_ur ? `🙏 ${shop.receipt_footer_ur}` : '',
+    shop.receipt_footer_en ? `_${shop.receipt_footer_en}_` : '',
   ].filter(Boolean).join('\n');
   return { phone: customer?.phone ?? null, text };
 }

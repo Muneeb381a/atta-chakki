@@ -32,16 +32,28 @@ export function StatementPage() {
   const closing = s.rows.at(-1)?.balanceKg ?? s.openingKg;
 
   const send = () => {
+    const sign = (v: string) => (v.startsWith('-') ? '🔻' : '🔺');
     const lines = s.rows.map(
-      (r) => `${r.date} ${r.receiptNo ?? ''} ${t(`t_${r.type}`)}: ${new D(r.deltaKg).toFixed(3)} kg = ${r.balanceKg} kg`,
+      (r) => `${sign(r.deltaKg)} ${r.date} · ${r.receiptNo ?? ''}\n    ${t(`t_${r.type}`)}: ${new D(r.deltaKg).abs().toFixed(3)} kg → *${r.balanceKg} kg*`,
     );
+    const rule = '━━━━━━━━━━━━━━━';
     // A very long statement does not fit in a link: send the latest lines.
     const text = [
-      `*${shop?.shop_name ?? ''}*`,
-      `${t('statement')}: ${s.customer.name}`,
-      ...(lines.length > 30 ? ['…', ...lines.slice(-30)] : lines),
-      `${t('wallet')}: ${closing} kg`,
-    ].join('\n');
+      `🏪 *${shop?.shop_name ?? ''}*`,
+      shop?.shop_phone ? `📞 ${shop.shop_phone}` : '',
+      rule,
+      `📒 *${t('statement')}*`,
+      `👤 *${s.customer.name}*`,
+      range.from || range.to ? `📅 ${range.from || '…'} → ${range.to || '…'}` : '',
+      rule,
+      `${t('opening')}: ${s.openingKg} kg`,
+      ...(lines.length > 15 ? ['…', ...lines.slice(-15)] : lines),
+      rule,
+      `⚖️ *${t('wallet')}*`,
+      `👉 *${closing} kg*`,
+      rule,
+      shop?.receipt_footer_ur ? `🙏 ${shop.receipt_footer_ur}` : '',
+    ].filter(Boolean).join('\n');
     void openWhatsapp(async () => ({ phone: s.customer.phone, text }));
   };
 
