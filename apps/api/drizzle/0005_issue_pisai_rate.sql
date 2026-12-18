@@ -1,0 +1,1 @@
+ALTER TABLE "issues" ADD COLUMN "pisai_rate" numeric(12, 2);

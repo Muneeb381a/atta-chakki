@@ -72,11 +72,10 @@ function linesFor(table: EntryTable, e: any): Line[] {
     case 'issues':
       return [
         ['Atta', 'آٹا', kg(e.attaKg), true],
-        ['Atta rate', 'آٹا ریٹ', `${rate(e.attaRate)}/kg`],
-        ['Wheat rate', 'گندم ریٹ', `${rate(e.wheatRate)}/kg`],
-        ['Bill', 'بل', rs(e.billTotal)],
-        ['Wheat used', 'استعمال گندم', kg(e.wheatUsedKg)],
-        ['Cash paid', 'نقد ادا', rs(e.cashPaid), true],
+        ['Wheat taken', 'کٹی گندم', kg(e.wheatUsedKg)],
+        ...(e.pisaiRate
+          ? ([['Pisai rate', 'پسائی ریٹ', `${rate(e.pisaiRate)}/kg`], ['Pisai fee paid', 'پسائی ادا', rs(e.cashPaid), true]] as Line[])
+          : ([['Atta rate', 'آٹا ریٹ', `${rate(e.attaRate)}/kg`], ['Wheat rate', 'گندم ریٹ', `${rate(e.wheatRate)}/kg`], ['Bill', 'بل', rs(e.billTotal)], ['Cash paid', 'نقد ادا', rs(e.cashPaid), true]] as Line[])),
       ];
     case 'withdrawals':
       return [['Returned', 'واپس گندم', kg(e.kg), true]];

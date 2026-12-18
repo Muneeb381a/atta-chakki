@@ -17,7 +17,7 @@ const cashTotal = async (): Promise<string> =>
   (await db.select({ total: sql<string>`coalesce(sum(${cashEntries.amount}), 0)::numeric(12,2)` }).from(cashEntries))[0]!.total;
 
 const day1 = { wheat: '100', atta: '110', safai_fee: '2', pisai_saaf: '8', pisai_ghair_saaf: '10' };
-const day2 = { wheat: '105', atta: '115' };
+const day2 = { wheat: '105', atta: '115', pisai_saaf: '9' };
 
 beforeAll(async () => {
   await resetDb();
@@ -53,36 +53,38 @@ describe('plan acceptance story through the API', () => {
 
   it('rows 2 and 3', async () => {
     const issue = await post('/issues', { customerId: id, attaKg: '20' });
-    expect(issue.body).toMatchObject({ walletKg: '74.000', cashDue: '0.00' });
-    expect(issue.body.entry.wheatUsedKg).toBe('22.000');
+    expect(issue.body).toMatchObject({ walletKg: '76.000', cashDue: '160.00' });
+    expect(issue.body.entry).toMatchObject({ wheatUsedKg: '20.000', pisaiRate: '8.00', cashPaid: '160.00' });
     const res = await post('/deposits', { customerId: id, grossKg: '50', grade: 'saaf' });
-    expect(res.body).toMatchObject({ walletKg: '124.000', cashDue: '0.00' });
+    expect(res.body).toMatchObject({ walletKg: '126.000', cashDue: '0.00' });
   });
 
-  it('rows 4 and 5 at the day 2 rates; preview matches what gets saved', async () => {
+  it('rows 4 and 5 at the day 2 pisai rate; preview matches what gets saved', async () => {
     await setRates(day2);
-    expect((await post('/issues', { customerId: id, attaKg: '80' })).body.walletKg).toBe('36.381');
+    const first = await post('/issues', { customerId: id, attaKg: '80' });
+    expect(first.body).toMatchObject({ walletKg: '46.000', cashDue: '720.00' });
 
-    const preview = (await post('/issues/preview', { customerId: id, attaKg: '50' })).body;
-    expect(preview).toMatchObject({ bill: '5750.00', cashDue: '1930.00', walletAfterKg: '0.000' });
-    expect(await walletOf(id)).toBe('36.381');
+    const preview = (await post('/issues/preview', { customerId: id, attaKg: '46' })).body;
+    expect(preview).toMatchObject({ wheatUsedKg: '46.000', cashDue: '414.00', walletAfterKg: '0.000' });
+    const tooMuch = await post('/issues', { customerId: id, attaKg: '50' });
+    expect(tooMuch.status).toBe(409);
+    expect(await walletOf(id)).toBe('46.000');
 
-    const res = await post('/issues', { customerId: id, attaKg: '50' });
-    expect(res.body).toMatchObject({ walletKg: '0.000', cashDue: '1930.00' });
-    expect(res.body.entry.cashPaid).toBe('1930.00');
+    const res = await post('/issues', { customerId: id, attaKg: '46' });
+    expect(res.body).toMatchObject({ walletKg: '0.000', cashDue: '414.00' });
   });
 
   it('keeps the rate snapshot of old entries', async () => {
     const [deposit] = await db.select().from(deposits).where(eq(deposits.id, firstDeposit));
     expect(deposit).toMatchObject({ wheatRate: '100.00', safaiRate: '2.00', safaiFee: '192.00' });
     const saved = await db.select().from(issues).orderBy(issues.id);
-    expect(saved.map((i) => i.wheatRate)).toEqual(['100.00', '105.00', '105.00']);
+    expect(saved.map((i) => i.pisaiRate)).toEqual(['8.00', '9.00', '9.00']);
   });
 
   it('statement shows the running balance', async () => {
     const res = await owner.get(`/customers/${id}/statement`);
     expect(res.body.rows.map((r: { balanceKg: string }) => r.balanceKg)).toEqual([
-      '96.000', '74.000', '124.000', '36.381', '0.000',
+      '96.000', '76.000', '126.000', '46.000', '0.000',
     ]);
     const later = await owner.get(`/customers/${id}/statement?from=2999-01-01`);
     expect(later.body).toMatchObject({ openingKg: '0.000', rows: [] });
@@ -135,12 +137,12 @@ describe('wallet rules', () => {
 
   it('voiding an atta issue restores the wheat and returns the cash', async () => {
     const id = await newCustomer('Void issue');
-    await post('/deposits', { customerId: id, grossKg: '10', grade: 'saaf' });
+    await post('/deposits', { customerId: id, grossKg: '30', grade: 'saaf' });
     const before = await cashTotal();
     const made = await post('/issues', { customerId: id, attaKg: '20' });
-    expect(made.body).toMatchObject({ walletKg: '0.000', cashDue: '1200.00' });
+    expect(made.body).toMatchObject({ walletKg: '10.000', cashDue: '160.00' });
     const voided = await post(`/issues/${made.body.entry.id}/void`, { reason: 'wrong weight' });
-    expect(voided.body.walletKg).toBe('10.000');
+    expect(voided.body.walletKg).toBe('30.000');
     expect(await cashTotal()).toBe(before);
     const logs = await db.select().from(auditLogs).where(eq(auditLogs.action, 'void'));
     expect(logs.at(-1)?.reason).toBe('wrong weight');
@@ -290,9 +292,9 @@ describe('correcting an entry', () => {
     await setRates(day2);
     const body = { customerId: id, attaKg: '10' };
     const preview = await post('/issues/preview', { ...body, replaces: made.body.entry.id });
-    expect(preview.body).toMatchObject({ wheatRate: '100.00', walletKg: '22.000', walletAfterKg: '11.000' });
+    expect(preview.body).toMatchObject({ pisaiRate: '8.00', walletKg: '22.000', walletAfterKg: '12.000', cashDue: '80.00' });
     const res = await post(`/issues/${made.body.entry.id}/correct`, { reason: 'typo', ...body });
-    expect(res.body.walletKg).toBe('11.000');
+    expect(res.body.walletKg).toBe('12.000');
   });
 
   it('needs a reason, and a failed correction leaves the old entry active', async () => {

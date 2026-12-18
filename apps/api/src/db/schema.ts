@@ -110,6 +110,7 @@ export const issues = pgTable(
     wheatRate: rs('wheat_rate').notNull(),
     billTotal: rs('bill_total').notNull(),
     wheatUsedKg: kg('wheat_used_kg').notNull(),
+    pisaiRate: rs('pisai_rate'),
     cashPaid: rs('cash_paid').notNull().default('0'),
     status: status(),
     note: text('note'),

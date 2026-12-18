@@ -69,16 +69,16 @@ describe('reports', () => {
     expect(res.closed).toBeNull();
     expect(res.totals).toMatchObject({
       depositsKg: '146.000', attaKg: '20.000', returnedKg: '4.000', pisaiKg: '30.000',
-      kachraKg: '14.000', cash: '492.00', entries: 5,
+      kachraKg: '14.000', cash: '652.00', entries: 5,
     });
-    expect(res.totals.cashBySource).toMatchObject({ safai_fee: '192.00', pisai: '300.00', issue_cash: '0.00' });
+    expect(res.totals.cashBySource).toMatchObject({ safai_fee: '192.00', pisai: '300.00', issue_cash: '160.00' });
     expect((await get('/reports/daily?date=2020-01-01')).totals.entries).toBe(0);
   });
 
   it('lists who owns the wheat in the mill', async () => {
     const res = await get('/reports/wheat-balances');
-    expect(res.totalKg).toBe('120.000');
-    expect(res.customers).toMatchObject([{ name: 'Aslam', walletKg: '120.000' }]);
+    expect(res.totalKg).toBe('122.000');
+    expect(res.customers).toMatchObject([{ name: 'Aslam', walletKg: '122.000' }]);
   });
 
   it('computes wastage on unclean wheat only', async () => {
@@ -89,8 +89,8 @@ describe('reports', () => {
   });
 
   it('records a stock count against the wallets', async () => {
-    const res = await post('/reports/stock-check', { countedKg: '118.5', note: 'evening count' });
-    expect(res.body).toEqual({ countedKg: '118.500', expectedKg: '120.000', differenceKg: '-1.500' });
+    const res = await post('/reports/stock-check', { countedKg: '120.5', note: 'evening count' });
+    expect(res.body).toEqual({ countedKg: '120.500', expectedKg: '122.000', differenceKg: '-1.500' });
     const list = await get('/reports/stock-check');
     expect(list.history[0]).toMatchObject({ differenceKg: '-1.500', note: 'evening count' });
     expect((await post('/reports/stock-check', { countedKg: '-1' })).status).toBe(400);

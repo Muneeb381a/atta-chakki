@@ -9,7 +9,7 @@ const group = (value: string) => value.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 export function Kg({ value, man = false }: { value: string; man?: boolean }) {
   const { t } = useI18n();
   const showMan = useSettings()?.show_man ?? true;
-  const [whole, decimals] = new D(value).toFixed(3).split('.');
+  const [whole, decimals] = new D(value).toFixed(1).split('.');
   return (
     <>
       <span className="num">{`${group(whole!)}.${decimals} kg`}</span>

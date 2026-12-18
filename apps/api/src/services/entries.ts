@@ -1,4 +1,4 @@
-import { attaBill, D, netKg, pisaiFee, safaiFee, settleFromWallet, type Grade, type SafaiFeeMode } from '@chakki/calc';
+import { applyToWallet, D, netKg, pisaiFee, safaiFee, type Grade, type SafaiFeeMode } from '@chakki/calc';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db';
 import { deposits, issues, pisaiJobs, withdrawals } from '../db/schema';
@@ -88,9 +88,12 @@ async function insertDeposit(tx: Tx, input: DepositInput, fix?: Fix) {
     return { entry: entry!, cashDue: safai.cashDue.toFixed(2), walletKg };
 }
 
-function settleIssue(attaKg: string, walletKg: string, rates: { atta: string; wheat: string }) {
-  const bill = attaBill(attaKg, rates.atta);
-  return { bill, ...settleFromWallet({ bill, walletKg, wheatRate: rates.wheat }) };
+/** Atta given from the wallet: wheat taken kg for kg, and the pisai fee is collected in cash. */
+function settleIssue(attaKg: string, walletKg: string, pisaiRate: string) {
+  const wheatUsedKg = new D(attaKg);
+  const { fee } = pisaiFee({ grossKg: attaKg, netKg: attaKg, grade: 'saaf', rates: { saaf: pisaiRate, ghairSaaf: pisaiRate } });
+  const walletAfterKg = applyToWallet(walletKg, [wheatUsedKg.negated()]);
+  return { fee, wheatUsedKg, walletAfterKg };
 }
 
 export async function previewIssue(input: { customerId: number; attaKg: string; replaces?: number }) {
@@ -100,19 +103,17 @@ export async function previewIssue(input: { customerId: number; attaKg: string; 
   if (input.replaces) {
     const [old] = await db.select().from(issues).where(and(eq(issues.id, input.replaces), eq(issues.shopId, SHOP_ID)));
     if (!old || old.status === 'void') throw new HttpError(404, 'ENTRY_NOT_FOUND', 'Entry not found');
-    from = { date: shopToday(old.createdAt), snapshot: { atta: old.attaRate, wheat: old.wheatRate } };
+    from = { date: shopToday(old.createdAt), snapshot: old.pisaiRate ? { pisai_saaf: old.pisaiRate } : {} };
     if (old.customerId === customer.id) walletKg = new D(walletKg).plus(old.wheatUsedKg).toFixed(3);
   }
-  const rates = await requireRates(['atta', 'wheat'], undefined, from);
-  const s = settleIssue(input.attaKg, walletKg, rates);
+  const rates = await requireRates(['pisai_saaf'], undefined, from);
+  const s = settleIssue(input.attaKg, walletKg, rates.pisai_saaf);
   return {
-    attaRate: rates.atta,
-    wheatRate: rates.wheat,
-    bill: s.bill.toFixed(2),
+    pisaiRate: rates.pisai_saaf,
     wheatUsedKg: s.wheatUsedKg.toFixed(3),
     walletKg,
     walletAfterKg: s.walletAfterKg.toFixed(3),
-    cashDue: s.cashDue.toFixed(2),
+    cashDue: s.fee.toFixed(2),
   };
 }
 
@@ -126,8 +127,8 @@ export const createIssue = (input: IssueInput) => db.transaction((tx) => insertI
 
 async function insertIssue(tx: Tx, input: IssueInput, fix?: Fix) {
     const { customer, pending, available } = await target(tx, input.customerId, fix);
-    const rates = await requireRates(['atta', 'wheat'], tx, original(fix));
-    const s = settleIssue(input.attaKg, available, rates);
+    const rates = await requireRates(['pisai_saaf'], tx, original(fix));
+    const s = settleIssue(input.attaKg, available, rates.pisai_saaf);
     const [entry] = await tx
       .insert(issues)
       .values({
@@ -135,20 +136,21 @@ async function insertIssue(tx: Tx, input: IssueInput, fix?: Fix) {
         receiptNo: await nextReceiptNo(tx, 'A'),
         customerId: customer.id,
         attaKg: input.attaKg,
-        attaRate: rates.atta,
-        wheatRate: rates.wheat,
-        billTotal: s.bill.toFixed(2),
+        attaRate: '0',
+        wheatRate: '0',
+        pisaiRate: rates.pisai_saaf,
+        billTotal: s.fee.toFixed(2),
         wheatUsedKg: s.wheatUsedKg.toFixed(3),
-        cashPaid: s.cashDue.toFixed(2),
+        cashPaid: s.fee.toFixed(2),
         note: input.note,
         createdAt: fix?.date,
       })
       .returning();
     const ref = { table: 'issues', id: entry!.id } as const;
     const walletKg = await postLedger(tx, customer, [...pending, { type: 'issue', delta: s.wheatUsedKg.negated(), ref }]);
-    await postCash(tx, 'issue_cash', ref, s.cashDue);
+    await postCash(tx, 'issue_cash', ref, s.fee);
     await audit(tx, 'create', 'issues', entry!.id, { new: entry });
-    return { entry: entry!, cashDue: s.cashDue.toFixed(2), walletKg };
+    return { entry: entry!, cashDue: s.fee.toFixed(2), walletKg };
 }
 
 export interface WithdrawalInput {
@@ -242,7 +244,7 @@ function snapshotOf(name: EntryTable, old: Record<string, any>): Fix['snapshot']
   if (name === 'deposits') {
     return { wheat: old.wheatRate, ...(old.grade === 'ghair_saaf' ? { safai_fee: old.safaiRate } : {}) };
   }
-  if (name === 'issues') return { atta: old.attaRate, wheat: old.wheatRate };
+  if (name === 'issues') return old.pisaiRate ? { pisai_saaf: old.pisaiRate } : {};
   if (name === 'pisai_jobs') return { [old.grade === 'saaf' ? 'pisai_saaf' : 'pisai_ghair_saaf']: old.rate };
   return {};
 }

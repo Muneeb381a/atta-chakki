@@ -177,9 +177,7 @@ export function DepositForm({ customerId: startId, fix, onDone, onNew }: FormPro
 }
 
 interface IssuePreview {
-  attaRate: string;
-  wheatRate: string;
-  bill: string;
+  pisaiRate: string;
   wheatUsedKg: string;
   walletKg: string;
   walletAfterKg: string;
@@ -190,9 +188,15 @@ export function IssueForm({ customerId: startId, fix, onDone, onNew }: FormProps
   const { t } = useI18n();
   const [customerId, setCustomerId] = useState(startId);
   const customer = useCustomer(customerId);
-  const schema = z.object({ attaKg: weight });
+  const available = customer
+    ? new D(customer.walletKg).plus(fix?.entry && fix.entry.customerId === customerId ? fix.entry.wheatUsedKg : '0')
+    : null;
+  const schema = z.object({
+    attaKg: weight.refine((v) => !isWeight(v) || !available || new D(v).lte(available), 'e_INSUFFICIENT_WALLET'),
+  });
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
+    mode: 'onChange',
     defaultValues: { attaKg: plain(fix?.entry.attaKg) },
   });
   const flow = useFlow('issues', fix);
@@ -203,7 +207,7 @@ export function IssueForm({ customerId: startId, fix, onDone, onNew }: FormProps
       api<IssuePreview>('/issues/preview', {
         body: { customerId, attaKg, ...(fix ? { replaces: fix.entry.id } : {}) },
       }),
-    enabled: isWeight(attaKg) && !flow.saved,
+    enabled: isWeight(attaKg) && !flow.saved && (!available || new D(attaKg).lte(available)),
   });
   const p = preview.data;
 
@@ -211,10 +215,8 @@ export function IssueForm({ customerId: startId, fix, onDone, onNew }: FormProps
 
   const summary = p && (
     <>
-      <Line label={t('attaRate')}><Rate value={p.attaRate} /></Line>
-      <Line label={t('wheatRate')}><Rate value={p.wheatRate} /></Line>
-      <Line label={t('bill')}><Rs value={p.bill} /></Line>
-      <Line label={t('wheatUsed')}><Kg value={p.wheatUsedKg} /></Line>
+      <Line label={t('wheatTaken')}><Kg value={p.wheatUsedKg} /></Line>
+      <Line label={t('pisaiRate')}><Rate value={p.pisaiRate} /></Line>
       <Line label={t('walletAfter')}><Kg value={p.walletAfterKg} man /></Line>
       <div className={new D(p.cashDue).gt(0) ? 'rounded-lg bg-yellow-200 px-2 py-2' : 'px-2'}>
         <Line label={t('cashDue')} strong><Rs value={p.cashDue} /></Line>

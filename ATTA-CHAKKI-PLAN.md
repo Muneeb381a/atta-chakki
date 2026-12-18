@@ -28,19 +28,17 @@ Two kinds of customers:
    - If `saaf`: `kachra_kg = 0`, `net_kg = gross_kg`.
    - Wallet is credited with `net_kg`.
    - **Safai fee** applies to `ghair_saaf` deposits only: `safai_fee = net_kg * safai_rate`. It is paid either in **cash** or **from the wallet** (kg = `safai_fee / wheat_rate`, wheat rate of that day). The Owner picks per deposit.
-5. **Atta issue (nikasi).** Only one product: **chakki atta**.
-   - `bill = atta_kg * atta_rate` (today's atta rate).
-   - `wheat_needed_kg = bill / wheat_rate` (today's wheat rate).
-   - `wheat_used_kg = min(wheat_needed_kg, wallet_kg)`.
-   - `covered = round2(wheat_used_kg * wheat_rate)`; `cash_due = round0(bill - covered)` (0 when the wallet covers it).
-   - **No credit (udhaar).** The cash difference must be collected at the time of the entry.
+5. **Atta issue (nikasi).** Only one product: **chakki atta**. *(Changed by the Owner: the old atta-rate bill is no longer used.)*
+   - The customer's wheat is ground: `wheat_used_kg = atta_kg` (1 kg atta = 1 kg wheat taken from the wallet). It must not exceed the wallet (INSUFFICIENT_WALLET).
+   - `fee = round0(atta_kg * pisai_saaf rate)`, collected in **cash** at the time of the entry (no credit). Example: wallet 100 kg, atta 20 kg, pisai Rs 8 -> wallet 80 kg, cash Rs 160.
+   - The pisai rate is stored on the issue (`issues.pisai_rate`); `bill_total` = `cash_paid` = fee. Old issues (before this change, `pisai_rate` null) keep their old atta/wheat rate fields and receipt.
 6. **Wheat return (wapas).** A customer may take wheat back **in kg only**, up to the wallet balance. **We never buy wheat for money.** No cash option.
 7. **Walk-in pisai:**
    - Weigh `gross_kg`, choose grade. If `ghair_saaf`, clean it and weigh `kachra_kg`; `net_kg = gross_kg - kachra_kg`.
    - Weigh `atta_out_kg` after grinding (for yield % reporting only).
    - `fee = net_kg * pisai_rate[grade]`. `pisai_saaf` and `pisai_ghair_saaf` are two separate rates; the ghair_saaf rate already includes cleaning.
    - Paid in cash immediately. No credit.
-   - **Own wheat from the wallet (added later, Owner's decision):** a wallet customer can have wheat taken out of their wallet and ground for them. It is clean wheat (no kachra), so `fee = kg * pisai_saaf`, collected in cash, rounded to whole rupees. The kg leave the wallet (ledger type `pisai_wallet`, never below zero). Stored as a `pisai_jobs` row with `from_wallet = true`. Void and correction work like any other entry; a correction uses the original entry's rate. "Give atta" (buying atta, rule 5) is unchanged.
+   - **Own wheat from the wallet (added later, Owner's decision):** a wallet customer can have wheat taken out of their wallet and ground for them. It is clean wheat (no kachra), so `fee = kg * pisai_saaf`, collected in cash, rounded to whole rupees. The kg leave the wallet (ledger type `pisai_wallet`, never below zero). Stored as a `pisai_jobs` row with `from_wallet = true`. Void and correction work like any other entry; a correction uses the original entry's rate. "Give atta" (rule 5) now works the same way: kg for kg, pisai fee in cash.
 8. **Kachra and chokar (bran) are not tracked as stock.** `kachra_kg` is only recorded per entry for wastage reports.
 9. **Wallet can never go negative** (DB CHECK + service-level validation).
 10. **Ledger, not edits.** Wallet balance = sum of `ledger_entries.wheat_kg_delta`. Entries are append-only. "Delete" = **void**, which creates a reverse entry. Editing an entry = void + create new, inside one transaction, with a reason. The corrected entry uses the rates of the original entry (its snapshot; a rate the original did not use comes from the original date) and keeps the original date. Cash differences are recorded on the day of the correction.
@@ -62,10 +60,10 @@ Example rates (test fixtures only): Day 1: wheat 100, atta 110, safai 2. Day 2: 
 | # | Action | Expected wallet kg after | Expected detail |
 |---|---|---|---|
 | 1 | Deposit 100 kg ghair_saaf, kachra 4 kg, safai fee paid in cash | 96.000 | net 96; safai fee = 96 x 2 = Rs 192 cash |
-| 2 | Issue atta 20 kg (Day 1) | 74.000 | bill 2,200; wheat used 22.000 kg; cash 0 |
-| 3 | Deposit 50 kg saaf | 124.000 | no safai fee |
-| 4 | Issue atta 80 kg (Day 2) | 36.381 | bill 9,200; 9,200 / 105 = 87.619 kg used; cash 0 |
-| 5 | Issue atta 50 kg (Day 2) | 0.000 | bill 5,750; wallet 36.381 kg x 105 = 3,820.005 -> covers Rs 3,820.01; cash due = Rs 1,929.99 rounded to Rs 1,930 |
+| 2 | Issue atta 20 kg (Day 1) | 76.000 | wheat used 20.000 kg; pisai cash = 20 x pisai rate |
+| 3 | Deposit 50 kg saaf | 126.000 | no safai fee |
+| 4 | Issue atta 80 kg (Day 2, pisai Rs 9) | 46.000 | wheat used 80.000 kg; cash Rs 720 |
+| 5 | Issue atta 46 kg (Day 2) | 0.000 | cash Rs 414; atta 50 kg would be rejected (INSUFFICIENT_WALLET) |
 
 Also test:
 - Safai fee paid from the wallet: fee Rs 192, wheat rate 100 -> 1.920 kg deducted; wallet = 96 - 1.920.

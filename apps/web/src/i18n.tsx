@@ -91,6 +91,7 @@ const words = {
   customerName: ['Name (optional)', 'نام (اختیاری)'],
   attaOut: ['Atta weight after grinding (optional)', 'پسائی کے بعد آٹے کا وزن (اختیاری)'],
   rate: ['Rate', 'ریٹ'],
+  pisaiRate: ['Pisai rate', 'پسائی کا ریٹ'],
   fee: ['Grinding fee', 'پسائی مزدوری'],
   wastage: ['High kachra, please check', 'کچرا زیادہ ہے، چیک کریں'],
 
