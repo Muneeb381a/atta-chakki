@@ -5,7 +5,7 @@ import { CustomerProfile } from './pages/CustomerProfile';
 import { Cash } from './pages/Cash';
 import { Customers } from './pages/Customers';
 import { Dashboard } from './pages/Dashboard';
-import { DepositPage, IssuePage, PisaiPage, ReturnPage } from './pages/entries';
+import { DepositPage, GrindPage, IssuePage, PisaiPage, ReturnPage } from './pages/entries';
 import { Rates } from './pages/Rates';
 import { Reports } from './pages/Reports';
 import { StatementPage } from './pages/Statement';
@@ -25,6 +25,7 @@ export function App() {
         <Route path="/customers/:id/deposit" element={<DepositPage />} />
         <Route path="/customers/:id/issue" element={<IssuePage />} />
         <Route path="/customers/:id/return" element={<ReturnPage />} />
+        <Route path="/customers/:id/grind" element={<GrindPage />} />
         <Route path="/pisai" element={<PisaiPage />} />
         <Route path="/correct/:kind/:id" element={<CorrectEntry />} />
         <Route path="/rates" element={<Rates />} />

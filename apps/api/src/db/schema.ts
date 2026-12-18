@@ -149,6 +149,8 @@ export const pisaiJobs = pgTable(
     receiptNo: text('receipt_no').notNull(),
     customerId: customerRef(),
     customerLabel: text('customer_label'),
+    /** The customer's own wheat, taken out of the wallet and ground for them. */
+    fromWallet: boolean('from_wallet').notNull().default(false),
     grossKg: kg('gross_kg').notNull(),
     grade: grade('grade').notNull(),
     kachraKg: kg('kachra_kg').notNull().default('0'),
@@ -172,7 +174,7 @@ export const ledgerEntries = pgTable(
     id: bigserial('id', { mode: 'number' }).primaryKey(),
     shopId: shopId(),
     customerId: customerRef().notNull(),
-    type: text('type', { enum: ['deposit', 'safai_fee_wallet', 'issue', 'withdrawal', 'void'] }).notNull(),
+    type: text('type', { enum: ['deposit', 'safai_fee_wallet', 'issue', 'withdrawal', 'pisai_wallet', 'void'] }).notNull(),
     wheatKgDelta: kg('wheat_kg_delta').notNull(),
     refTable: text('ref_table').notNull(),
     refId: integer('ref_id').notNull(),
@@ -182,7 +184,7 @@ export const ledgerEntries = pgTable(
   (t) => [
     index('ledger_customer_idx').on(t.customerId, t.createdAt),
     uniqueIndex('ledger_void_once').on(t.voidsEntryId),
-    check('ledger_type', sql`${t.type} IN ('deposit','safai_fee_wallet','issue','withdrawal','void')`),
+    check('ledger_type', sql`${t.type} IN ('deposit','safai_fee_wallet','issue','withdrawal','pisai_wallet','void')`),
   ],
 );
 

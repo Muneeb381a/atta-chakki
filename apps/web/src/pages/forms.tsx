@@ -376,3 +376,70 @@ export function PisaiForm({ fix, onDone, onNew }: FormProps) {
     </div>
   );
 }
+
+/** The customer's own wheat comes out of the wallet and is ground for them; they pay the pisai fee in cash. */
+export function GrindOwnForm({ customerId: startId, fix, onDone, onNew }: FormProps & { customerId: number }) {
+  const { t } = useI18n();
+  const [customerId, setCustomerId] = useState(startId);
+  const customer = useCustomer(customerId);
+  const old = fix?.entry;
+  const rate = useRates(fix, old && { pisai_saaf: old.rate }).pisai_saaf;
+  // A correction gets back the wheat of the entry it replaces.
+  const available = customer
+    ? new D(customer.walletKg).plus(old && old.customerId === customerId ? old.netKg : '0')
+    : null;
+  const schema = z.object({
+    kg: weight.refine((v) => !isWeight(v) || !available || new D(v).lte(available), 'e_INSUFFICIENT_WALLET'),
+    attaOutKg: optionalWeight,
+  });
+  const form = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { kg: plain(old?.netKg), attaOutKg: plain(old?.attaOutKg) },
+  });
+  const flow = useFlow('pisai', fix);
+  const kg = (useWatch({ control: form.control, name: 'kg' }) ?? '').trim();
+  const basis = useSettings()?.pisai_fee_basis ?? 'net';
+
+  if (flow.saved) return <SavedPanel saved={flow.saved} onDone={onDone} onNew={onNew} />;
+
+  const ready = !!available && rate !== undefined && isWeight(kg) && new D(kg).lte(available);
+  const fee = ready ? pisaiFee({ grossKg: kg, netKg: kg, grade: 'saaf', rates: { saaf: rate, ghairSaaf: rate }, basis }).fee : null;
+  const summary = ready && fee && (
+    <>
+      <Line label={t('wheatTaken')}><Kg value={new D(kg).toFixed(3)} /></Line>
+      <Line label={t('rate')}><Rate value={rate} />/kg</Line>
+      <Line label={t('walletAfter')}><Kg value={available.minus(kg).toFixed(3)} man /></Line>
+      <div className="rounded-lg bg-yellow-200 px-2 py-2">
+        <Line label={t('cashDue')} strong><Rs value={fee.toFixed(2)} /></Line>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="space-y-3">
+      <h1 className="text-2xl font-bold">{t('grindOwn')}: {customer?.name}</h1>
+      <form
+        hidden={flow.reviewing}
+        className="space-y-3"
+        onSubmit={form.handleSubmit((v) =>
+          flow.review({ customerId, fromWallet: true, grade: 'saaf', grossKg: v.kg, kachraKg: '0', attaOutKg: v.attaOutKg || undefined }),
+        )}
+      >
+        <Card className="space-y-3">
+          {fix && <CustomerSelect value={customerId} onChange={setCustomerId} />}
+          {customer && <Line label={t('wallet')}><Kg value={customer.walletKg} man /></Line>}
+          <Field label={t('grindKg')} inputMode="decimal" autoFocus error={form.formState.errors.kg?.message} {...form.register('kg')} />
+          <Field label={t('attaOut')} inputMode="decimal" error={form.formState.errors.attaOutKg?.message} {...form.register('attaOutKg')} />
+          <p className="text-sm text-stone-600">{t('grindNote')}</p>
+          {fix && <ReasonField value={flow.reason} onChange={flow.setReason} />}
+        </Card>
+        {summary && <Card>{summary}</Card>}
+        <div className="flex gap-2">
+          <Button type="submit" tone="primary" disabled={!summary}>{t('review')}</Button>
+          <Button onClick={onDone}>{t('cancel')}</Button>
+        </div>
+      </form>
+      {flow.reviewing && <Review {...flow.reviewProps}>{summary}</Review>}
+    </div>
+  );
+}

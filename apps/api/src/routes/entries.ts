@@ -30,6 +30,7 @@ const pisaiBody = z.strictObject({
   grossKg: positiveWeight,
   kachraKg: weight.default('0'),
   attaOutKg: positiveWeight.optional(),
+  fromWallet: z.boolean().optional(),
 });
 
 entriesRouter.post('/deposits', async (req, res) => {

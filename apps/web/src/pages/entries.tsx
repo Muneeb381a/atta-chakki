@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 import { printReceipt } from '../print';
 import { sendReceipt } from '../whatsapp';
 import { Card, ErrorNote, Kg, Rs } from '../ui';
-import { DepositForm, IssueForm, PisaiForm, ReturnForm } from './forms';
+import { DepositForm, GrindOwnForm, IssueForm, PisaiForm, ReturnForm } from './forms';
 import { useVoid } from './useVoid';
 
 function CustomerEntry({ Form }: { Form: typeof DepositForm }) {
@@ -25,11 +25,14 @@ function CustomerEntry({ Form }: { Form: typeof DepositForm }) {
 export const DepositPage = () => <CustomerEntry Form={DepositForm} />;
 export const IssuePage = () => <CustomerEntry Form={IssueForm} />;
 export const ReturnPage = () => <CustomerEntry Form={ReturnForm} />;
+export const GrindPage = () => <CustomerEntry Form={GrindOwnForm} />;
 
 interface Job {
   id: number;
   receiptNo: string;
   customerLabel: string | null;
+  customerName: string | null;
+  fromWallet: boolean;
   netKg: string;
   fee: string;
   status: 'active' | 'void';
@@ -45,13 +48,13 @@ export function PisaiPage() {
   const [text, setText] = useState('');
   const wanted = text.trim().toLowerCase();
   const found = (jobs.data ?? []).filter(
-    (j) => (status === 'all' || j.status === status) && `${j.receiptNo} ${j.customerLabel ?? ''}`.toLowerCase().includes(wanted),
+    (j) => (status === 'all' || j.status === status) && `${j.receiptNo} ${j.customerName ?? j.customerLabel ?? ''}`.toLowerCase().includes(wanted),
   );
   const paged = usePaged(found, 10, `${status}|${wanted}`);
   const small = 'rounded-lg border border-[#e0d5ba] bg-white px-2 py-1 text-sm hover:bg-[#fbf1d6]';
   const columns: Column<Job>[] = [
     { head: t('receipt'), cell: (job) => <span className="num">{job.receiptNo}</span> },
-    { head: t('name'), cell: (job) => job.customerLabel },
+    { head: t('name'), cell: (job) => job.customerName ?? job.customerLabel },
     { head: t('netKg'), cell: (job) => <Kg value={job.netKg} /> },
     { head: t('fee'), cell: (job) => <strong><Rs value={job.fee} /></strong> },
     {

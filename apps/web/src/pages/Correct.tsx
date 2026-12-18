@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { ErrorNote } from '../ui';
-import { DepositForm, IssueForm, PisaiForm, ReturnForm } from './forms';
+import { DepositForm, GrindOwnForm, IssueForm, PisaiForm, ReturnForm } from './forms';
 import type { EntryKind } from './useVoid';
 
 const FORMS = { deposits: DepositForm, issues: IssueForm, withdrawals: ReturnForm } as const;
@@ -23,7 +23,7 @@ export function CorrectEntry() {
 
   const fix = { kind, entry: entry.data };
   const done = () => navigate(-1);
-  const Form = kind === 'pisai' ? null : FORMS[kind];
+  const Form = kind === 'pisai' ? (entry.data.fromWallet ? GrindOwnForm : null) : FORMS[kind];
   return (
     <div className="space-y-3">
       <p className="rounded-lg bg-yellow-100 p-3 font-semibold">

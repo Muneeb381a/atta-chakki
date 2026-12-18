@@ -40,6 +40,7 @@ Two kinds of customers:
    - Weigh `atta_out_kg` after grinding (for yield % reporting only).
    - `fee = net_kg * pisai_rate[grade]`. `pisai_saaf` and `pisai_ghair_saaf` are two separate rates; the ghair_saaf rate already includes cleaning.
    - Paid in cash immediately. No credit.
+   - **Own wheat from the wallet (added later, Owner's decision):** a wallet customer can have wheat taken out of their wallet and ground for them. It is clean wheat (no kachra), so `fee = kg * pisai_saaf`, collected in cash, rounded to whole rupees. The kg leave the wallet (ledger type `pisai_wallet`, never below zero). Stored as a `pisai_jobs` row with `from_wallet = true`. Void and correction work like any other entry; a correction uses the original entry's rate. "Give atta" (buying atta, rule 5) is unchanged.
 8. **Kachra and chokar (bran) are not tracked as stock.** `kachra_kg` is only recorded per entry for wastage reports.
 9. **Wallet can never go negative** (DB CHECK + service-level validation).
 10. **Ledger, not edits.** Wallet balance = sum of `ledger_entries.wheat_kg_delta`. Entries are append-only. "Delete" = **void**, which creates a reverse entry. Editing an entry = void + create new, inside one transaction, with a reason. The corrected entry uses the rates of the original entry (its snapshot; a rate the original did not use comes from the original date) and keeps the original date. Cash differences are recorded on the day of the correction.

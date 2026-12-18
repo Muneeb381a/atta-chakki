@@ -187,18 +187,28 @@ export interface PisaiInput {
   grade: Grade;
   kachraKg: string;
   attaOutKg?: string;
+  /** Grind wheat that is in this customer's wallet; the weight leaves the wallet. */
+  fromWallet?: boolean;
 }
 
 export const createPisai = (input: PisaiInput) => db.transaction((tx) => insertPisai(tx, input));
 
 async function insertPisai(tx: Tx, input: PisaiInput, fix?: Fix) {
-    if (input.customerId && input.customerId !== fix?.oldCustomerId) await lockActiveCustomer(tx, input.customerId);
-    const net = netKg(input.grossKg, input.grade, input.kachraKg);
-    const kind = input.grade === 'saaf' ? 'pisai_saaf' : 'pisai_ghair_saaf';
+    const fromWallet = input.fromWallet === true;
+    if (fromWallet && !input.customerId) {
+      throw new HttpError(400, 'CUSTOMER_REQUIRED', 'Choose the customer whose wheat is being ground');
+    }
+    // Wallet wheat is already clean: no kachra, and the clean-wheat rate applies.
+    const grade: Grade = fromWallet ? 'saaf' : input.grade;
+    const kachraKg = fromWallet ? '0' : input.kachraKg;
+    const walletSide = fromWallet ? await target(tx, input.customerId!, fix) : null;
+    if (!fromWallet && input.customerId && input.customerId !== fix?.oldCustomerId) await lockActiveCustomer(tx, input.customerId);
+    const net = netKg(input.grossKg, grade, kachraKg);
+    const kind = grade === 'saaf' ? 'pisai_saaf' : 'pisai_ghair_saaf';
     const rate = (await requireRates([kind], tx, original(fix)))[kind];
     const basis = (await getSettings(tx)).pisai_fee_basis;
     const { fee } = pisaiFee({
-      grossKg: input.grossKg, netKg: net, grade: input.grade, rates: { saaf: rate, ghairSaaf: rate }, basis,
+      grossKg: input.grossKg, netKg: net, grade, rates: { saaf: rate, ghairSaaf: rate }, basis,
     });
     const [entry] = await tx
       .insert(pisaiJobs)
@@ -207,9 +217,10 @@ async function insertPisai(tx: Tx, input: PisaiInput, fix?: Fix) {
         receiptNo: await nextReceiptNo(tx, 'P'),
         customerId: input.customerId,
         customerLabel: input.customerLabel,
+        fromWallet,
         grossKg: input.grossKg,
-        grade: input.grade,
-        kachraKg: input.kachraKg,
+        grade,
+        kachraKg,
         netKg: net.toFixed(3),
         attaOutKg: input.attaOutKg,
         rate,
@@ -217,9 +228,13 @@ async function insertPisai(tx: Tx, input: PisaiInput, fix?: Fix) {
         createdAt: fix?.date,
       })
       .returning();
-    await postCash(tx, 'pisai', { table: 'pisai_jobs', id: entry!.id }, fee);
+    const ref = { table: 'pisai_jobs', id: entry!.id } as const;
+    const walletKg = walletSide
+      ? await postLedger(tx, walletSide.customer, [...walletSide.pending, { type: 'pisai_wallet', delta: net.negated(), ref }])
+      : undefined;
+    await postCash(tx, 'pisai', ref, fee);
     await audit(tx, 'create', 'pisai_jobs', entry!.id, { new: entry });
-    return { entry: entry!, cashDue: fee.toFixed(2) };
+    return { entry: entry!, cashDue: fee.toFixed(2), walletKg };
 }
 
 /** Which of the old entry's rates carry over to its correction. */

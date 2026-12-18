@@ -53,6 +53,7 @@ export function WheatBank() {
                 <Icon name="in" className="size-4" />{t('newDeposit')}
               </Link>
               <Link to={`/customers/${c.id}/issue`} className={second}><Icon name="atta" className="size-4" />{t('issueAtta')}</Link>
+              <Link to={`/customers/${c.id}/grind`} className={second}><Icon name="grind" className="size-4" />{t('grindShort')}</Link>
               <Link to={`/customers/${c.id}/return`} className={second}><Icon name="back" className="size-4" />{t('returnWheat')}</Link>
             </div>
           </li>

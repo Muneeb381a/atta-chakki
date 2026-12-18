@@ -31,7 +31,7 @@ export async function nextReceiptNo(tx: Tx, prefix: 'J' | 'A' | 'W' | 'P'): Prom
 }
 
 export interface LedgerRow {
-  type: 'deposit' | 'safai_fee_wallet' | 'issue' | 'withdrawal' | 'void';
+  type: 'deposit' | 'safai_fee_wallet' | 'issue' | 'withdrawal' | 'pisai_wallet' | 'void';
   delta: Dec;
   voidsEntryId?: number;
   ref: { table: EntryTable; id: number };

@@ -170,13 +170,64 @@ describe('wallet rules', () => {
   });
 });
 
+describe("grinding a customer's own wheat from the wallet", () => {
+  let id: number;
+  let job: number;
+
+  it('takes the weight out of the wallet and charges the pisai fee in cash', async () => {
+    id = await newCustomer('Own wheat');
+    await post('/deposits', { customerId: id, grossKg: '100', grade: 'saaf' });
+    const before = Number(await cashTotal());
+    const res = await post('/pisai', { customerId: id, fromWallet: true, grossKg: '40', grade: 'saaf', attaOutKg: '38' });
+    expect(res.status).toBe(201);
+    // 40 kg x Rs 8, and the wallet is left with 60 kg.
+    expect(res.body).toMatchObject({ cashDue: '320.00', walletKg: '60.000' });
+    expect(res.body.entry).toMatchObject({ fromWallet: true, netKg: '40.000', fee: '320.00', customerId: id });
+    expect(await walletOf(id)).toBe('60.000');
+    expect(Number(await cashTotal()) - before).toBe(320);
+    job = res.body.entry.id;
+  });
+
+  it('is always clean wheat, whatever the request says', async () => {
+    const res = await post('/pisai', { customerId: id, fromWallet: true, grossKg: '10', grade: 'ghair_saaf', kachraKg: '5' });
+    expect(res.body.entry).toMatchObject({ grade: 'saaf', kachraKg: '0.000', netKg: '10.000', fee: '80.00' });
+    await post(`/pisai/${res.body.entry.id}/void`);
+    expect(await walletOf(id)).toBe('60.000');
+  });
+
+  it('shows in the statement with its receipt number', async () => {
+    const rows = (await owner.get(`/customers/${id}/statement`)).body.rows;
+    expect(rows.find((r: { type: string }) => r.type === 'pisai_wallet')).toMatchObject({ deltaKg: '-40.000', receiptNo: expect.stringMatching(/^P-/) });
+  });
+
+  it('refuses more than the wallet holds, or no customer, and saves nothing', async () => {
+    const cash = await cashTotal();
+    expect((await post('/pisai', { customerId: id, fromWallet: true, grossKg: '61', grade: 'saaf' })).body.error).toBe('INSUFFICIENT_WALLET');
+    expect((await post('/pisai', { fromWallet: true, grossKg: '5', grade: 'saaf' })).body.error).toBe('CUSTOMER_REQUIRED');
+    expect(await walletOf(id)).toBe('60.000');
+    expect(await cashTotal()).toBe(cash);
+  });
+
+  it('is corrected with the original rate, and void gives back wheat and cash', async () => {
+    await setRates({ pisai_saaf: '9' });
+    const fixed = await post(`/pisai/${job}/correct`, { customerId: id, fromWallet: true, grossKg: '50', grade: 'saaf', reason: 'weighed again' });
+    expect(fixed.body.entry).toMatchObject({ netKg: '50.000', rate: '8.00', fee: '400.00' });
+    expect(await walletOf(id)).toBe('50.000');
+    const before = Number(await cashTotal());
+    expect((await post(`/pisai/${fixed.body.entry.id}/void`)).status).toBe(200);
+    expect(await walletOf(id)).toBe('100.000');
+    expect(before - Number(await cashTotal())).toBe(400);
+    await setRates({ pisai_saaf: '8' });
+  });
+});
+
 describe('walk-in pisai and closed days', () => {
   it('charges the rate for the grade and records the cash', async () => {
     const before = Number(await cashTotal());
     const clean = await post('/pisai', { grossKg: '40', grade: 'saaf' });
     const unclean = await post('/pisai', { grossKg: '40', grade: 'ghair_saaf', kachraKg: '1.5', attaOutKg: '37' });
     expect(clean.body.cashDue).toBe('320.00');
-    expect(unclean.body.entry).toMatchObject({ netKg: '38.500', fee: '385.00', receiptNo: 'P-0002' });
+    expect(unclean.body.entry).toMatchObject({ netKg: '38.500', fee: '385.00', receiptNo: expect.stringMatching(/^P-\d{4}$/) });
     expect(Number(await cashTotal()) - before).toBe(705);
   });
 

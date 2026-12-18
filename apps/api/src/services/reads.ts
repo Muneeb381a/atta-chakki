@@ -1,6 +1,6 @@
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte } from 'drizzle-orm';
 import { db } from '../db';
-import { deposits, issues, pisaiJobs, withdrawals } from '../db/schema';
+import { customers, deposits, issues, pisaiJobs, withdrawals } from '../db/schema';
 import { HttpError, SHOP_ID } from '../http';
 import { shopToday } from './dates';
 import type { EntryTable } from './entry-common';
@@ -20,8 +20,9 @@ const startOfToday = () => new Date(`${shopToday()}T00:00:00+05:00`);
 
 export async function todaysPisai() {
   return db
-    .select()
+    .select({ ...getTableColumns(pisaiJobs), customerName: customers.name })
     .from(pisaiJobs)
+    .leftJoin(customers, eq(customers.id, pisaiJobs.customerId))
     .where(and(eq(pisaiJobs.shopId, SHOP_ID), gte(pisaiJobs.createdAt, startOfToday())))
     .orderBy(desc(pisaiJobs.id));
 }

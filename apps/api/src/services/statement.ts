@@ -1,7 +1,7 @@
 import { applyToWallet } from '@chakki/calc';
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db';
-import { deposits, issues, ledgerEntries, withdrawals } from '../db/schema';
+import { deposits, issues, ledgerEntries, pisaiJobs, withdrawals } from '../db/schema';
 import { SHOP_ID } from '../http';
 import { getCustomer } from './customers';
 import { shopToday } from './dates';
@@ -10,7 +10,7 @@ import { shopToday } from './dates';
 export async function statement(customerId: number, from?: string, to?: string) {
   const customer = await getCustomer(customerId);
   const receipts = new Map<string, string>();
-  for (const [name, table] of Object.entries({ deposits, issues, withdrawals })) {
+  for (const [name, table] of Object.entries({ deposits, issues, withdrawals, pisai_jobs: pisaiJobs })) {
     const found = await db
       .select({ id: table.id, receiptNo: table.receiptNo })
       .from(table)

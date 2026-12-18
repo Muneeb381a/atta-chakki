@@ -10,18 +10,21 @@ import { printReceipt } from '../print';
 import { sendReceipt } from '../whatsapp';
 import { Button, Card, ErrorNote, Field, Kg } from '../ui';
 import { CustomerForm } from './Customers';
-import { useVoid } from './useVoid';
+import { useVoid, type EntryKind } from './useVoid';
 
 interface Row {
   id: number;
   date: string;
-  type: 'deposit' | 'safai_fee_wallet' | 'issue' | 'withdrawal' | 'void';
+  type: 'deposit' | 'safai_fee_wallet' | 'issue' | 'withdrawal' | 'pisai_wallet' | 'void';
   receiptNo: string | null;
-  refTable: 'deposits' | 'issues' | 'withdrawals';
+  refTable: 'deposits' | 'issues' | 'withdrawals' | 'pisai_jobs';
   refId: number;
   deltaKg: string;
   balanceKg: string;
 }
+
+/** The names the receipt, correction and cancel routes use. */
+const kindOf = (table: Row['refTable']): EntryKind => (table === 'pisai_jobs' ? 'pisai' : table);
 
 export function CustomerProfile() {
   const { t } = useI18n();
@@ -73,12 +76,12 @@ export function CustomerProfile() {
       cell: (row) =>
         row.type !== 'void' && row.type !== 'safai_fee_wallet' && (
           <span className="flex flex-wrap justify-end gap-1">
-            <button type="button" className={small} onClick={() => printReceipt(row.refTable, row.refId)}>{t('printShort')}</button>
-            <button type="button" className={small} onClick={() => void sendReceipt(row.refTable, row.refId)}>{t('whatsapp')}</button>
+            <button type="button" className={small} onClick={() => printReceipt(kindOf(row.refTable), row.refId)}>{t('printShort')}</button>
+            <button type="button" className={small} onClick={() => void sendReceipt(kindOf(row.refTable), row.refId)}>{t('whatsapp')}</button>
             {isOpen(row) && (
               <>
-                <Link className={small} to={`/correct/${row.refTable}/${row.refId}`}>{t('correct')}</Link>
-                <button type="button" className={`${small} text-red-700`} onClick={() => voiding.ask(row.refTable, row.refId)}>{t('voidEntry')}</button>
+                <Link className={small} to={`/correct/${kindOf(row.refTable)}/${row.refId}`}>{t('correct')}</Link>
+                <button type="button" className={`${small} text-red-700`} onClick={() => voiding.ask(kindOf(row.refTable), row.refId)}>{t('voidEntry')}</button>
               </>
             )}
           </span>
@@ -107,9 +110,10 @@ export function CustomerProfile() {
       {editing && <CustomerForm customer={customer} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />}
       <ErrorNote error={manage.error ?? voiding.error} />
       {!customer.archivedAt && (
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Link to="deposit" className={`${action} bg-gradient-to-br from-[#24574a] to-[#153a31]`}><Icon name="in" />{t('newDeposit')}</Link>
           <Link to="issue" className={`${action} bg-gradient-to-br from-[#a8690f] to-[#7c4a05]`}><Icon name="atta" />{t('issueAtta')}</Link>
+          <Link to="grind" className={`${action} bg-gradient-to-br from-[#2f5f78] to-[#1d3d50]`}><Icon name="grind" />{t('grindOwn')}</Link>
           <Link to="return" className={`${action} bg-gradient-to-br from-[#57534e] to-[#33302c]`}><Icon name="back" />{t('returnWheat')}</Link>
         </div>
       )}
@@ -121,7 +125,7 @@ export function CustomerProfile() {
               label={t('type')}
               value={type}
               onChange={setType}
-              options={[['all', t('allOnes')], ['deposit', t('t_deposit')], ['issue', t('t_issue')], ['withdrawal', t('t_withdrawal')], ['void', t('t_void')]]}
+              options={[['all', t('allOnes')], ['deposit', t('t_deposit')], ['issue', t('t_issue')], ['withdrawal', t('t_withdrawal')], ['pisai_wallet', t('grindShort')], ['void', t('t_void')]]}
             />
             <div className="flex flex-wrap items-end gap-2">
               <SearchBox value={receipt} onChange={setReceipt} placeholder={t('searchReceipt')} />

@@ -48,6 +48,7 @@ const TITLES: Record<EntryTable, [string, string]> = {
   withdrawals: ['Wheat returned', 'گندم واپسی'],
   pisai_jobs: ['Grinding', 'پسائی'],
 };
+const OWN_WHEAT_TITLE: [string, string] = ['Grinding (own wheat)', 'اپنی گندم کی پسائی'];
 
 function linesFor(table: EntryTable, e: any): Line[] {
   const grade: Line = e.grade === 'saaf' ? ['Grade', 'قسم', 'صاف (clean)'] : ['Grade', 'قسم', 'غیر صاف (unclean)'];
@@ -81,7 +82,7 @@ function linesFor(table: EntryTable, e: any): Line[] {
       return [['Returned', 'واپس گندم', kg(e.kg), true]];
     case 'pisai_jobs':
       return [
-        ...weights,
+        ...(e.fromWallet ? ([['Wheat taken from wallet', 'کھاتے سے گندم', kg(e.netKg), true]] as Line[]) : weights),
         ...(e.attaOutKg ? [['Atta out', 'حاصل آٹا', kg(e.attaOutKg)] as Line] : []),
         ['Rate', 'ریٹ', `${rate(e.rate)}/kg`],
         ['Fee paid', 'مزدوری ادا', rs(e.fee), true],
@@ -95,13 +96,13 @@ export async function receiptText(table: EntryTable, id: number): Promise<{ phon
   const shop = await getSettings();
   const customer = entry.customerId ? await getCustomer(entry.customerId) : null;
   const name: string = customer?.name ?? entry.customerLabel ?? '';
-  const balance = table === 'pisai_jobs' ? null : await balanceAfter(table, id);
+  const balance = table === 'pisai_jobs' && !entry.fromWallet ? null : await balanceAfter(table, id);
   const lines = linesFor(table, entry);
   if (balance !== null) lines.push(['Wheat balance', 'بقایا گندم', kg(balance), true]);
   const when = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short',
   }).format(entry.createdAt);
-  const [titleEn, titleUr] = TITLES[table];
+  const [titleEn, titleUr] = table === 'pisai_jobs' && entry.fromWallet ? OWN_WHEAT_TITLE : TITLES[table];
   const text = [
     `*${shop.shop_name}*`,
     `${titleEn} / ${titleUr}`,
@@ -118,14 +119,14 @@ export async function renderReceipt(table: EntryTable, id: number): Promise<stri
   const entry: any = await getEntry(table, id);
   const shop = await getSettings();
   const name: string = entry.customerId ? (await getCustomer(entry.customerId)).name : (entry.customerLabel ?? '');
-  const balance = table === 'pisai_jobs' ? null : await balanceAfter(table, id);
+  const balance = table === 'pisai_jobs' && !entry.fromWallet ? null : await balanceAfter(table, id);
   const lines = linesFor(table, entry);
   if (balance !== null) lines.push(['Wheat balance', 'بقایا گندم', kg(balance), true]);
   const when = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short',
   }).format(entry.createdAt);
   const width = shop.receipt_width_mm;
-  const [titleEn, titleUr] = TITLES[table];
+  const [titleEn, titleUr] = table === 'pisai_jobs' && entry.fromWallet ? OWN_WHEAT_TITLE : TITLES[table];
 
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escape(entry.receiptNo)}</title>
