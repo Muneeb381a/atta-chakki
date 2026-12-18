@@ -65,6 +65,9 @@ export function CustomerForm({ customer, onSaved, onCancel }: {
 
 export function Customers() {
   const { t } = useI18n();
+  const archive = useMutation({
+    mutationFn: ({ id, archived }: { id: number; archived: boolean }) => api(`/customers/${id}/${archived ? 'unarchive' : 'archive'}`, { method: 'POST' }),
+  });
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const list = useCustomerList();
@@ -81,11 +84,8 @@ export function Customers() {
       {!list.loading && list.paged.total === 0 && <Empty text={t('noCustomers')} />}
       <ul className="grid gap-2 sm:grid-cols-2">
         {list.paged.rows.map((row, i) => (
-          <li key={row.id} className="rise" style={{ animationDelay: `${i * 40}ms` }}>
-            <Link
-              to={`/customers/${row.id}`}
-              className="group flex items-center gap-3 rounded-2xl border border-[#e7dcc3] bg-[#fffdf7] p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-[#e0a526] hover:shadow-md"
-            >
+          <li key={row.id} className="rise rounded-2xl border border-[#e7dcc3] bg-[#fffdf7] p-3 shadow-sm transition hover:border-[#e0a526] hover:shadow-md" style={{ animationDelay: `${i * 40}ms` }}>
+            <Link to={`/customers/${row.id}`} className="group flex items-center gap-3">
               <Avatar name={row.name} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{row.name}</span>
@@ -94,9 +94,21 @@ export function Customers() {
               <span className="font-bold whitespace-nowrap"><Kg value={row.walletKg} /></span>
               <Icon name="chevron" className="size-4 rotate-180 text-stone-400 transition group-hover:translate-x-1 rtl:rotate-0" />
             </Link>
+            <div className="mt-2 flex justify-end gap-1 border-t border-[#f0e6cc] pt-2">
+              <Link to={`/customers/${row.id}?edit=1`} className="rounded-lg border border-[#e0d5ba] bg-white px-3 py-1 text-sm hover:bg-[#fbf1d6]">{t('edit')}</Link>
+              <button
+                type="button"
+                disabled={archive.isPending}
+                onClick={() => archive.mutate({ id: row.id, archived: !!row.archivedAt })}
+                className="rounded-lg border border-[#e0d5ba] bg-white px-3 py-1 text-sm hover:bg-[#fbf1d6]"
+              >
+                {t(row.archivedAt ? 'unarchive' : 'archive')}
+              </button>
+            </div>
           </li>
         ))}
       </ul>
+      <ErrorNote error={archive.error} />
       <Pager paged={list.paged} />
     </div>
   );

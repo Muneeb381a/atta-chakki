@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router';
 import { api } from '../api';
 import { PageLoader } from '../components/Chakki';
+import { downloadCsv } from '../components/csv';
 import { monthRange, shopDay, type Range } from '../components/dates';
 import { Icon, type IconName } from '../components/Icon';
 import { Chips, DataTable, PageHeader, Pager, SearchBox, usePaged, type Column } from '../components/kit';
@@ -76,7 +77,14 @@ function Balances() {
       {data.data && (
         <>
           <Line label={t('heldTotal')} strong><Kg value={data.data.totalKg} man /></Line>
-          <div className="flex"><SearchBox value={text} onChange={setText} placeholder={t('search')} /></div>
+          <div className="flex flex-wrap gap-2">
+            <SearchBox value={text} onChange={setText} placeholder={t('search')} />
+            <Button
+              onClick={() => downloadCsv('wheat-balances', [t('name'), t('phone'), `${t('wallet')} (kg)`], data.data!.customers.map((c) => [c.name, c.phone, c.walletKg]))}
+            >
+              {t('exportCsv')}
+            </Button>
+          </div>
           <DataTable
             columns={[
               { head: t('name'), cell: (c) => <Link className="font-semibold underline" to={`/customers/${c.id}`}>{c.name}</Link> },

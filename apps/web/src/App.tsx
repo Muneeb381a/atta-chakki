@@ -7,6 +7,7 @@ import { Customers } from './pages/Customers';
 import { Dashboard } from './pages/Dashboard';
 import { DepositPage, GrindPage, IssuePage, PisaiPage, ReturnPage } from './pages/entries';
 import { Rates } from './pages/Rates';
+import { Records } from './pages/Records';
 import { Reports } from './pages/Reports';
 import { StatementPage } from './pages/Statement';
 import { WheatBank } from './pages/WheatBank';
@@ -28,6 +29,7 @@ export function App() {
         <Route path="/customers/:id/grind" element={<GrindPage />} />
         <Route path="/pisai" element={<PisaiPage />} />
         <Route path="/correct/:kind/:id" element={<CorrectEntry />} />
+        <Route path="/records" element={<Records />} />
         <Route path="/rates" element={<Rates />} />
         <Route path="/cash" element={<Cash />} />
         <Route path="/reports/:tab?" element={<Reports />} />

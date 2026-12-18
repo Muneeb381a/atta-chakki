@@ -9,7 +9,7 @@ export function PageHeader({ icon, title, hint, children }: { icon: IconName; ti
       <span className="rounded-2xl bg-gradient-to-br from-[#1f4a3e] to-[#0d241f] p-3 text-[#f6d77e] shadow-md">
         <Icon name={icon} className="size-6" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[12rem] flex-1">
         <h1 className="text-2xl font-bold">{title}</h1>
         {hint && <p className="text-sm text-stone-500">{hint}</p>}
       </div>

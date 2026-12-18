@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../api';
+import { useConfirm } from '../components/Dialog';
 import { useI18n } from '../i18n';
 import { Button, ErrorNote, Kg, Rs } from '../ui';
 
@@ -28,6 +29,7 @@ export const useDayReport = (date: string) =>
 /** Close button, or for a closed day what changed since. */
 export function CloseDay({ report }: { report: DayReport }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const { totals, closed } = report;
   const close = useMutation({ mutationFn: () => api(`/days/${totals.date}/close`, { method: 'POST' }) });
 
@@ -35,7 +37,10 @@ export function CloseDay({ report }: { report: DayReport }) {
     return (
       <div className="space-y-2 print:hidden">
         <ErrorNote error={close.error} />
-        <Button onClick={() => window.confirm(t('confirmClose')) && close.mutate()} disabled={close.isPending}>
+        <Button
+          onClick={async () => (await confirm({ title: t('closeDay'), message: t('confirmClose'), confirm: t('closeDay') })) !== null && close.mutate()}
+          disabled={close.isPending}
+        >
           {t('closeDay')}
         </Button>
       </div>

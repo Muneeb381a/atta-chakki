@@ -42,6 +42,16 @@ export function Rates() {
             <div className="text-2xl font-bold">
               {current.data?.rates[kind] ? <Rate value={current.data.rates[kind]} /> : <span className="text-red-700">{t('notSet')}</span>}
             </div>
+            <button
+              type="button"
+              className="mt-1 text-sm underline"
+              onClick={() => {
+                form.setValue(kind, current.data?.rates[kind] ?? '');
+                form.setFocus(kind);
+              }}
+            >
+              {t('edit')}
+            </button>
           </div>
         ))}
       </div>

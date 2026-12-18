@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { AuthGate } from './auth';
+import { DialogProvider } from './components/Dialog';
 import { LanguageProvider } from './i18n';
 import './index.css';
 
@@ -24,9 +25,11 @@ createRoot(document.getElementById('root')!).render(
     <LanguageProvider>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <AuthGate>
-            <App />
-          </AuthGate>
+          <DialogProvider>
+            <AuthGate>
+              <App />
+            </AuthGate>
+          </DialogProvider>
         </BrowserRouter>
       </QueryClientProvider>
     </LanguageProvider>

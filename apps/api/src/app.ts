@@ -31,7 +31,7 @@ app.use('/auth', authRouter);
 app.use('/customers', requireUnlocked, customersRouter);
 app.use('/rates', requireUnlocked, ratesRouter);
 app.use('/search', requireUnlocked, searchRouter);
-app.use(['/deposits', '/issues', '/withdrawals', '/pisai', '/dashboard'], requireUnlocked);
+app.use(['/deposits', '/issues', '/withdrawals', '/pisai', '/dashboard', '/entry-log'], requireUnlocked);
 app.use(entriesRouter);
 app.use(['/cash', '/settings', '/receipts', '/system', '/backup'], requireUnlocked);
 app.use(systemRouter);

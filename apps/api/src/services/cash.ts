@@ -12,21 +12,27 @@ export async function cashRegister(date: string = shopToday()) {
     .where(and(eq(cashEntries.shopId, SHOP_ID), eq(cashEntries.entryDate, date)))
     .orderBy(asc(cashEntries.id));
 
-  const receipts = new Map<string, string>();
+  const entries = new Map<string, { receiptNo: string; status: 'active' | 'void' }>();
   for (const [name, table] of Object.entries({ deposits, issues, pisai_jobs: pisaiJobs })) {
-    const found = await db.select({ id: table.id, receiptNo: table.receiptNo }).from(table);
-    for (const r of found) receipts.set(`${name}:${r.id}`, r.receiptNo);
+    const found = await db.select({ id: table.id, receiptNo: table.receiptNo, status: table.status }).from(table);
+    for (const r of found) entries.set(`${name}:${r.id}`, { receiptNo: r.receiptNo, status: r.status });
   }
 
   return {
     date,
     total: rows.reduce((sum, r) => sum.plus(r.amount), new D(0)).toFixed(2),
-    entries: rows.map((r) => ({
-      id: r.id,
-      createdAt: r.createdAt,
-      source: r.source,
-      amount: r.amount,
-      receiptNo: receipts.get(`${r.refTable}:${r.refId}`) ?? null,
-    })),
+    entries: rows.map((r) => {
+      const entry = entries.get(`${r.refTable}:${r.refId}`);
+      return {
+        id: r.id,
+        createdAt: r.createdAt,
+        source: r.source,
+        amount: r.amount,
+        receiptNo: entry?.receiptNo ?? null,
+        refTable: r.refTable,
+        refId: r.refId,
+        status: entry?.status ?? null,
+      };
+    }),
   };
 }

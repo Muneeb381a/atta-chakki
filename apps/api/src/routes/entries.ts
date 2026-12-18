@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { idParam } from '../http';
 import type { EntryTable } from '../services/entry-common';
 import * as service from '../services/entries';
+import { entryLog } from '../services/entry-log';
 import { dashboard, getEntry, todaysPisai } from '../services/reads';
 import { voidEntry } from '../services/void';
 
@@ -70,6 +71,17 @@ correctRoute('issues', issueBody, service.correctIssue);
 correctRoute('withdrawals', withdrawalBody, service.correctWithdrawal);
 correctRoute('pisai', pisaiBody, service.correctPisai);
 
+entriesRouter.get('/entry-log', async (req, res) => {
+  const query = z
+    .object({
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      kind: z.enum(['deposits', 'issues', 'withdrawals', 'pisai']).optional(),
+      q: z.string().trim().max(100).optional(),
+    })
+    .parse(req.query);
+  res.json(await entryLog(query));
+});
 entriesRouter.get('/dashboard', async (_req, res) => {
   res.json(await dashboard());
 });

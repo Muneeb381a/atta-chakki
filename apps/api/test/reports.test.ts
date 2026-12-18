@@ -25,6 +25,31 @@ beforeAll(async () => {
 });
 afterAll(() => pool.end());
 
+describe('entry log', () => {
+  it('lists every kind, newest first, with weight and cash', async () => {
+    const res = await get('/entry-log');
+    expect(res.truncated).toBe(false);
+    expect(res.rows).toHaveLength(5);
+    expect(res.rows.map((r: { kind: string }) => r.kind).sort()).toEqual(['deposits', 'deposits', 'issues', 'pisai', 'withdrawals']);
+    expect(res.rows.find((r: { kind: string }) => r.kind === 'pisai')).toMatchObject({ kg: '30.000', cash: '300.00', name: null, date: shopToday() });
+    expect(res.rows.find((r: { receiptNo: string }) => r.receiptNo === 'J-0001')).toMatchObject({ kind: 'deposits', name: 'Aslam', kg: '96.000', cash: '192.00' });
+  });
+
+  it('filters by kind, name or receipt, and by date', async () => {
+    expect((await get('/entry-log?kind=issues')).rows).toHaveLength(1);
+    expect((await get('/entry-log?q=aslam')).rows).toHaveLength(4);
+    expect((await get('/entry-log?q=J-0002')).rows).toMatchObject([{ kind: 'deposits', kg: '50.000' }]);
+    expect((await get('/entry-log?to=2020-01-01')).rows).toEqual([]);
+    expect((await get(`/entry-log?from=${shopToday()}&to=${shopToday()}`)).rows).toHaveLength(5);
+  });
+
+  it('tells the cash register which entry each line belongs to', async () => {
+    const entries = (await get('/cash/today')).entries;
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries[0]).toMatchObject({ refTable: 'deposits', status: 'active', receiptNo: 'J-0001' });
+  });
+});
+
 describe('search', () => {
   it('finds customers by name or phone digits and entries by receipt number', async () => {
     expect((await get('/search?q=asl')).customers).toMatchObject([{ id: aslam, name: 'Aslam' }]);

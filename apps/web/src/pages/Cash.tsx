@@ -1,13 +1,17 @@
 import { D } from '@chakki/calc';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '../api';
 import { PageLoader } from '../components/Chakki';
+import { downloadCsv } from '../components/csv';
 import { shopDay } from '../components/dates';
 import { Chips, DataTable, PageHeader, Pager, SearchBox, usePaged, type Column } from '../components/kit';
 import { useI18n } from '../i18n';
-import { Card, ErrorNote, Rs } from '../ui';
+import { printReceipt } from '../print';
+import { Button, Card, ErrorNote, Rs } from '../ui';
 import { CloseDay, useDayReport } from './CloseDay';
+import { useVoid, type EntryKind } from './useVoid';
 
 type Source = 'safai_fee' | 'issue_cash' | 'pisai' | 'void';
 interface Entry {
@@ -16,6 +20,9 @@ interface Entry {
   source: Source;
   amount: string;
   receiptNo: string | null;
+  refTable: 'deposits' | 'issues' | 'pisai_jobs';
+  refId: number;
+  status: 'active' | 'void' | null;
 }
 interface Register {
   date: string;
@@ -30,6 +37,7 @@ export function Cash() {
   const [date, setDate] = useState(''); // empty = today
   const [source, setSource] = useState<'all' | Source>('all');
   const [receipt, setReceipt] = useState('');
+  const voiding = useVoid();
   const register = useQuery({
     queryKey: ['cash', date],
     queryFn: () => api<Register>(date ? `/cash/today?date=${date}` : '/cash/today'),
@@ -44,6 +52,7 @@ export function Cash() {
   const sumOf = (s: Source) =>
     (data?.entries ?? []).filter((e) => e.source === s).reduce((sum, e) => sum.plus(e.amount), new D(0)).toFixed(2);
 
+  const small = 'rounded-lg border border-[#e0d5ba] bg-white px-2 py-1 text-sm hover:bg-[#fbf1d6]';
   const columns: Column<Entry>[] = [
     {
       head: t('date'),
@@ -56,7 +65,32 @@ export function Cash() {
     { head: t('receipt'), cell: (e) => <span className="num">{e.receiptNo}</span> },
     { head: t('type'), cell: (e) => t(`c_${e.source}`) },
     { head: t('cash'), className: 'text-end', cell: (e) => <strong><Rs value={e.amount} /></strong> },
+    {
+      head: '',
+      cell: (e) => {
+        // A refund line (source: void) belongs to an entry that is already cancelled.
+        if (e.source === 'void') return null;
+        const kind: EntryKind = e.refTable === 'pisai_jobs' ? 'pisai' : e.refTable;
+        return (
+          <span className="flex flex-wrap justify-end gap-1">
+            <button type="button" className={small} onClick={() => printReceipt(kind, e.refId)}>{t('printShort')}</button>
+            {e.status === 'active' && (
+              <>
+                <Link className={small} to={`/correct/${kind}/${e.refId}`}>{t('correct')}</Link>
+                <button type="button" className={`${small} text-red-700`} onClick={() => voiding.ask(kind, e.refId)}>{t('voidEntry')}</button>
+              </>
+            )}
+          </span>
+        );
+      },
+    },
   ];
+  const exportCsv = () =>
+    downloadCsv(
+      `cash-${data?.date ?? ''}`,
+      [t('date'), t('receipt'), t('type'), `${t('cash')} (Rs)`],
+      found.map((e) => [data?.date, e.receiptNo, t(`c_${e.source}`), e.amount]),
+    );
 
   return (
     <div className="space-y-4">
@@ -74,8 +108,9 @@ export function Cash() {
           onChange={(e) => setDate(e.target.value)}
           className="rounded-xl border border-[#e0d5ba] bg-white px-3 py-1.5"
         />
+        <Button onClick={exportCsv} disabled={found.length === 0}>{t('exportCsv')}</Button>
       </PageHeader>
-      <ErrorNote error={register.error} />
+      <ErrorNote error={register.error ?? voiding.error} />
       {!data && !register.error && <PageLoader />}
       {data && (
         <>

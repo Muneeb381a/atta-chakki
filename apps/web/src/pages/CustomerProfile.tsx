@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, type Customer } from '../api';
 import { PageLoader } from '../components/Chakki';
+import { useConfirm } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { Chips, DataTable, PageHeader, Pager, SearchBox, usePaged, type Column } from '../components/kit';
 import { useI18n } from '../i18n';
@@ -30,7 +31,9 @@ export function CustomerProfile() {
   const { t } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  const confirm = useConfirm();
+  // The customers list opens this page with the edit form already shown.
+  const [editing, setEditing] = useState(useSearchParams()[0].get('edit') === '1');
   const data = useQuery({
     queryKey: ['statement', id],
     queryFn: () => api<{ customer: Customer; rows: Row[] }>(`/customers/${id}/statement`),
@@ -98,7 +101,10 @@ export function CustomerProfile() {
           {t(customer.archivedAt ? 'unarchive' : 'archive')}
         </Button>
         {rows.length === 0 && (
-          <Button tone="danger" onClick={() => window.confirm(t('confirmRemove')) && manage.mutate('delete')}>
+          <Button
+            tone="danger"
+            onClick={async () => (await confirm({ title: t('remove'), message: t('confirmRemove'), confirm: t('remove'), danger: true })) !== null && manage.mutate('delete')}
+          >
             {t('remove')}
           </Button>
         )}
